@@ -181,6 +181,37 @@
     .sort((a, b) => a.day - b.day)
     .map(createDayButton);
 
+  /* The script font has old-style numerals: 6 and 8 stand tall, 4, 7 and 9
+     hang below the line. CSS centres a number's text box, not its visible
+     shape, so each number is measured and nudged until its ink sits on the
+     centre of its ornament. Nudges are in ems, so they hold at any size. */
+  const MEASURE_PX = 200;
+
+  const inkNudge = (context, text) => {
+    const metrics = context.measureText(text);
+    const lineHeight = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent;
+    const baseline = (MEASURE_PX - lineHeight) / 2 + metrics.fontBoundingBoxAscent;
+    const inkMiddle = baseline + (metrics.actualBoundingBoxDescent - metrics.actualBoundingBoxAscent) / 2;
+    const inkCentre = (metrics.actualBoundingBoxRight - metrics.actualBoundingBoxLeft) / 2;
+    return {
+      x: (metrics.width / 2 - inkCentre) / MEASURE_PX,
+      y: (MEASURE_PX / 2 - inkMiddle) / MEASURE_PX
+    };
+  };
+
+  const centreNumbers = () => {
+    const context = document.createElement("canvas").getContext("2d");
+    dayButtons
+      .map((button) => button.querySelector(".day-number"))
+      .forEach((number) => {
+        const style = root.getComputedStyle(number);
+        context.font = `${style.fontWeight} ${MEASURE_PX}px ${style.fontFamily}`;
+        const nudge = inkNudge(context, number.textContent);
+        number.style.setProperty("--nudge-x", nudge.x.toFixed(3));
+        number.style.setProperty("--nudge-y", nudge.y.toFixed(3));
+      });
+  };
+
   const renderDays = () => {
     dayButtons.forEach((button) => {
       const day = Number(button.dataset.day);
@@ -331,4 +362,9 @@
   });
 
   render();
+  centreNumbers();
+  if (document.fonts) {
+    document.fonts.load('1em "Berkshire Swash"', "0123456789").then(centreNumbers, () => {});
+    document.fonts.ready.then(centreNumbers, () => {});
+  }
 })(window);

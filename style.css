@@ -248,7 +248,9 @@ body {
 }
 
 .day-number {
-  /* Brush-script numerals in paint colours, as if lettered onto the glass. */
+  /* Brush-script numerals in paint colours, as if lettered onto the glass.
+     app.js sets the nudge that centres each number's visible shape. */
+  transform: translate(calc(var(--nudge-x, 0) * 1em), calc(var(--nudge-y, 0) * 1em));
   font-family: var(--font-script);
   font-weight: 400;
   font-size: 5.3cqw;
@@ -324,14 +326,18 @@ body {
   filter: brightness(1.12) drop-shadow(0 0 0.4cqw #ffe7a3) drop-shadow(0 0 2cqw rgba(255, 214, 120, 0.85));
 }
 
+/* The middle of a five-pointed star lies 55.4% of the way down it, not
+   halfway, so the sprite is raised until that point is on the button's
+   centre, where the number sits. */
 .day.has-art[data-kind="star"] .bauble-art {
   top: 50%;
   bottom: auto;
-  transform: translateY(-52%);
+  transform: translateY(-55.4%);
 }
 
 .day.has-art[data-kind="star"] .day-number {
-  top: 6%;
+  top: 0;
+  left: -0.8%;
 }
 
 .day.has-art[data-kind="star"]:not([data-status="locked"]) .day-number {
@@ -504,18 +510,18 @@ body {
 
 .toast {
   position: absolute;
-  left: 50%;
-  top: 12.6%;
+  left: 4.5%;
+  bottom: 3.2%;
   width: max-content;
-  max-width: 84%;
+  max-width: 64%;
   margin: 0;
   padding: 1.4cqw 3.6cqw;
-  transform: translate(-50%, -60%);
+  transform: translateY(60%);
   opacity: 0;
   z-index: 3;
   text-align: center;
   color: #4a1206;
-  font-size: max(3.1cqw, 13px);
+  font-size: max(2.7cqw, 12px);
   background: linear-gradient(180deg, #fff7e6, #f1dfbc);
   border: 0.3cqw solid var(--gold-deep);
   border-radius: 3.5cqw;
@@ -525,7 +531,7 @@ body {
 }
 
 .toast.is-visible {
-  transform: translate(-50%, 0);
+  transform: none;
   opacity: 1;
 }
 
