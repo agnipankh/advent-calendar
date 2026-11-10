@@ -1,0 +1,296 @@
+/* Wires the calendar rules (calendar-core.js) to the page. No rules live
+   here: this file reads the clock and storage, renders, and handles input. */
+(function (root) {
+  "use strict";
+
+  const core = root.AdventCore;
+  const content = root.ADVENT_DAYS_DATA;
+
+  const LAYOUT_SEED = 2512;
+  const TONES = ["ruby", "gold", "pearl", "sapphire"];
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const SOUND_KEY = "advent-calendar:sound";
+  const OPEN_DELAY_MS = 450;
+  const TOAST_MS = 3600;
+  const CLOCK_CHECK_MS = 20000;
+
+  const byId = (id) => document.getElementById(id);
+  const reducedMotion = root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const toneFor = (day) => TONES[day % TONES.length];
+
+  const storage = {
+    read: (key) => {
+      try {
+        return root.localStorage.getItem(key);
+      } catch (error) {
+        return null;
+      }
+    },
+    write: (key, value) => {
+      try {
+        root.localStorage.setItem(key, value);
+      } catch (error) {
+        /* Private mode or blocked storage: progress lasts for this visit only. */
+      }
+    }
+  };
+
+  const readClock = () => core.resolveClock({ search: root.location.search, now: new Date() });
+  const loadOpened = (clock) =>
+    core.parseProgress(storage.read(core.storageKey(core.seasonYearFor(clock.today))));
+
+  const firstClock = readClock();
+  const app = {
+    clock: firstClock,
+    opened: loadOpened(firstClock),
+    soundOn: storage.read(SOUND_KEY) !== "off",
+    lastOpener: null,
+    toastTimer: 0,
+    cardTimer: 0,
+    audio: null
+  };
+
+  const elements = {
+    tree: byId("tree"),
+    plaqueHeadline: byId("plaque-headline"),
+    plaqueDetail: byId("plaque-detail"),
+    toast: byId("toast"),
+    previewNotice: byId("preview-notice"),
+    previewText: byId("preview-text"),
+    soundButton: byId("sound-button"),
+    guideButton: byId("guide-button"),
+    guide: byId("guide"),
+    card: byId("card"),
+    cardHero: byId("card-hero"),
+    cardEmoji: byId("card-emoji"),
+    cardKicker: byId("card-kicker"),
+    cardTitle: byId("card-title"),
+    cardPlace: byId("card-place"),
+    cardStory: byId("card-story"),
+    cardTry: byId("card-try")
+  };
+
+  const scene = root.AdventScene.create({
+    canvas: byId("scene"),
+    frontCanvas: byId("snow-front"),
+    tree: core.TREE,
+    reducedMotion
+  });
+
+  /* ---------- Sound: two small synthesised tones, no audio files ---------- */
+
+  const audioContext = () => {
+    const Context = root.AudioContext || root.webkitAudioContext;
+    if (!app.audio && Context) app.audio = new Context();
+    return app.audio;
+  };
+
+  const playTone = ({ frequency, duration, volume, type }) => {
+    const context = app.soundOn ? audioContext() : null;
+    if (!context) return;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration);
+  };
+
+  const playChime = () =>
+    [
+      { frequency: 1046.5, duration: 1.6, volume: 0.16, type: "sine" },
+      { frequency: 1568, duration: 1.1, volume: 0.08, type: "sine" },
+      { frequency: 2093, duration: 0.7, volume: 0.04, type: "sine" }
+    ].forEach(playTone);
+
+  const playLocked = () => playTone({ frequency: 190, duration: 0.18, volume: 0.12, type: "triangle" });
+
+  /* ---------- Rendering ---------- */
+
+  const statusOf = (day) =>
+    core.dayStatus({ day, today: app.clock.today, previewAll: app.clock.previewAll, opened: app.opened });
+
+  const isToday = (day) => app.clock.today.month === 12 && app.clock.today.day === day;
+
+  const createDayButton = (slot) => {
+    const button = document.createElement("button");
+    const bauble = document.createElement("span");
+    const number = document.createElement("span");
+    const badge = document.createElement("span");
+    button.type = "button";
+    button.className = "day";
+    button.dataset.day = String(slot.day);
+    button.dataset.kind = slot.kind;
+    button.dataset.tone = toneFor(slot.day);
+    button.style.setProperty("--x", slot.x);
+    button.style.setProperty("--y", slot.y);
+    bauble.className = "bauble";
+    number.className = "day-number";
+    number.textContent = String(slot.day);
+    badge.className = "day-badge";
+    badge.textContent = "✦";
+    badge.setAttribute("aria-hidden", "true");
+    bauble.append(number, badge);
+    button.append(bauble);
+    button.addEventListener("click", () => activateDay(slot.day, button));
+    return button;
+  };
+
+  const dayButtons = core
+    .treeLayout({ seed: LAYOUT_SEED })
+    .slice()
+    .sort((a, b) => a.day - b.day)
+    .map(createDayButton);
+
+  const renderDays = () => {
+    dayButtons.forEach((button) => {
+      const day = Number(button.dataset.day);
+      const status = statusOf(day);
+      button.dataset.status = status;
+      button.dataset.today = String(isToday(day));
+      button.setAttribute("aria-disabled", String(status === "locked"));
+      button.setAttribute("aria-label", core.dayLabel({ day, status, today: app.clock.today }));
+    });
+  };
+
+  const renderPlaque = () => {
+    const text = core.plaqueText(core.seasonState(app.clock.today));
+    elements.plaqueHeadline.textContent = text.headline;
+    elements.plaqueDetail.textContent = text.detail;
+  };
+
+  const renderPreviewNotice = () => {
+    const { today, previewAll, isPreview } = app.clock;
+    elements.previewNotice.hidden = !isPreview;
+    elements.previewText.textContent = previewAll
+      ? "Preview: every day open"
+      : `Preview: ${today.day} ${MONTHS[today.month - 1]} ${today.year}`;
+  };
+
+  const renderScene = () => {
+    const openedNow = dayButtons.filter((button) => button.dataset.status === "opened").length;
+    scene.setState({
+      progress: openedNow / core.TOTAL_DAYS,
+      moon: core.moonPhase(app.clock.today),
+      starLit: statusOf(core.TOTAL_DAYS) === "opened"
+    });
+  };
+
+  const renderSound = () => elements.soundButton.setAttribute("aria-pressed", String(app.soundOn));
+
+  const render = () => {
+    renderDays();
+    renderPlaque();
+    renderPreviewNotice();
+    renderScene();
+    renderSound();
+  };
+
+  /* ---------- Interaction ---------- */
+
+  const showToast = (message) => {
+    clearTimeout(app.toastTimer);
+    elements.toast.textContent = "";
+    requestAnimationFrame(() => {
+      elements.toast.textContent = message;
+      elements.toast.classList.add("is-visible");
+    });
+    app.toastTimer = setTimeout(() => elements.toast.classList.remove("is-visible"), TOAST_MS);
+  };
+
+  const replayAnimation = (element, className) => {
+    element.classList.remove(className);
+    void element.offsetWidth;
+    element.classList.add(className);
+    element.addEventListener("animationend", () => element.classList.remove(className), { once: true });
+  };
+
+  const showCard = (day, opener) => {
+    const entry = content.days.find((candidate) => candidate.day === day);
+    if (!entry) return;
+    app.lastOpener = opener;
+    elements.cardHero.dataset.tone = toneFor(day);
+    elements.cardHero.classList.toggle("has-image", Boolean(entry.cardImage));
+    elements.cardHero.style.backgroundImage = entry.cardImage ? `url("${encodeURI(entry.cardImage)}")` : "";
+    elements.cardEmoji.textContent = entry.emoji;
+    elements.cardKicker.textContent = core.cardKicker(day);
+    elements.cardTitle.textContent = entry.title;
+    elements.cardPlace.textContent = entry.place;
+    elements.cardStory.textContent = entry.story;
+    elements.cardTry.textContent = entry.tryThis;
+    if (!elements.card.open) elements.card.showModal();
+  };
+
+  const rememberOpened = (day) => {
+    app.opened = core.addOpened(app.opened, day);
+    if (app.clock.isPreview) return;
+    storage.write(core.storageKey(core.seasonYearFor(app.clock.today)), JSON.stringify(app.opened));
+  };
+
+  const activateDay = (day, button) => {
+    refreshClock();
+    const status = statusOf(day);
+    if (status === "locked") {
+      replayAnimation(button, "is-refused");
+      showToast(core.lockedMessage({ day, today: app.clock.today }));
+      playLocked();
+      return;
+    }
+    clearTimeout(app.cardTimer);
+    if (status === "opened") {
+      showCard(day, button);
+      return;
+    }
+    rememberOpened(day);
+    render();
+    replayAnimation(button, "is-opening");
+    playChime();
+    app.cardTimer = setTimeout(() => showCard(day, button), reducedMotion ? 0 : OPEN_DELAY_MS);
+  };
+
+  const wireDialog = (dialog, closers) => {
+    closers.forEach((id) => byId(id).addEventListener("click", () => dialog.close()));
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      if (app.lastOpener) app.lastOpener.focus();
+    });
+  };
+
+  const refreshClock = () => {
+    const next = readClock();
+    if (core.daysBetween(app.clock.today, next.today) === 0) return;
+    const seasonChanged = core.seasonYearFor(next.today) !== core.seasonYearFor(app.clock.today);
+    app.clock = next;
+    app.opened = seasonChanged ? loadOpened(next) : app.opened;
+    render();
+  };
+
+  elements.tree.append(...dayButtons);
+  wireDialog(elements.card, ["card-close", "card-continue"]);
+  wireDialog(elements.guide, ["guide-close", "guide-continue"]);
+
+  elements.guideButton.addEventListener("click", () => {
+    app.lastOpener = elements.guideButton;
+    elements.guide.showModal();
+  });
+
+  elements.soundButton.addEventListener("click", () => {
+    app.soundOn = !app.soundOn;
+    storage.write(SOUND_KEY, app.soundOn ? "on" : "off");
+    renderSound();
+    if (app.soundOn) playChime();
+  });
+
+  setInterval(refreshClock, CLOCK_CHECK_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshClock();
+  });
+
+  render();
+})(window);

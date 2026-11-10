@@ -1,0 +1,272 @@
+"use strict";
+const { test, describe } = require("node:test");
+const assert = require("node:assert/strict");
+const core = require("../src/calendar-core.js");
+
+const on = (year, month, day) => ({ year, month, day });
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const unlockedDays = (today, previewAll = false) =>
+  range(1, 25).filter((day) => core.isUnlocked({ day, today, previewAll }));
+
+describe("season year", () => {
+  test("November belongs to the coming season", () => {
+    assert.equal(core.seasonYearFor(on(2026, 11, 10)), 2026);
+    assert.equal(core.seasonYearFor(on(2026, 11, 1)), 2026);
+  });
+  test("January to October look back at the last season", () => {
+    assert.equal(core.seasonYearFor(on(2027, 1, 3)), 2026);
+    assert.equal(core.seasonYearFor(on(2027, 10, 31)), 2026);
+  });
+  test("December is its own season", () => {
+    assert.equal(core.seasonYearFor(on(2026, 12, 25)), 2026);
+  });
+});
+
+describe("unlocking", () => {
+  test("nothing is open before December", () => {
+    assert.deepEqual(unlockedDays(on(2026, 11, 30)), []);
+  });
+  test("day 1 opens on 1 December", () => {
+    assert.deepEqual(unlockedDays(on(2026, 12, 1)), [1]);
+  });
+  test("mid season opens every day up to today", () => {
+    assert.deepEqual(unlockedDays(on(2026, 12, 12)), range(1, 12));
+  });
+  test("everything stays open after Christmas and into the new year", () => {
+    assert.deepEqual(unlockedDays(on(2026, 12, 31)), range(1, 25));
+    assert.deepEqual(unlockedDays(on(2027, 1, 3)), range(1, 25));
+  });
+  test("the next November locks everything again", () => {
+    assert.deepEqual(unlockedDays(on(2027, 11, 1)), []);
+  });
+  test("preview all opens every day regardless of date", () => {
+    assert.deepEqual(unlockedDays(on(2026, 11, 10), true), range(1, 25));
+  });
+});
+
+describe("day status", () => {
+  const today = on(2026, 12, 5);
+  test("a future day is locked", () => {
+    assert.equal(core.dayStatus({ day: 6, today, previewAll: false, opened: [] }), "locked");
+  });
+  test("an unlocked unopened day is available", () => {
+    assert.equal(core.dayStatus({ day: 5, today, previewAll: false, opened: [1] }), "available");
+  });
+  test("an opened day is opened", () => {
+    assert.equal(core.dayStatus({ day: 1, today, previewAll: false, opened: [1] }), "opened");
+  });
+  test("a stored day that is locked again reads as locked", () => {
+    assert.equal(core.dayStatus({ day: 9, today, previewAll: false, opened: [9] }), "locked");
+  });
+});
+
+describe("countdown figures", () => {
+  test("before the season", () => {
+    assert.deepEqual(core.seasonState(on(2026, 11, 10)), {
+      seasonYear: 2026,
+      phase: "before",
+      daysUntilStart: 21,
+      daysUntilChristmas: 45
+    });
+  });
+  test("during the season", () => {
+    const state = core.seasonState(on(2026, 12, 9));
+    assert.equal(state.phase, "during");
+    assert.equal(state.daysUntilStart, 0);
+    assert.equal(state.daysUntilChristmas, 16);
+  });
+  test("Christmas Day", () => {
+    const state = core.seasonState(on(2026, 12, 25));
+    assert.equal(state.phase, "christmas");
+    assert.equal(state.daysUntilChristmas, 0);
+  });
+  test("after Christmas", () => {
+    assert.equal(core.seasonState(on(2026, 12, 26)).phase, "after");
+    assert.equal(core.seasonState(on(2027, 2, 1)).phase, "after");
+  });
+  test("sleeps until a locked day", () => {
+    assert.equal(core.sleepsUntilDay({ day: 12, today: on(2026, 12, 9) }), 3);
+    assert.equal(core.sleepsUntilDay({ day: 1, today: on(2026, 11, 30) }), 1);
+    assert.equal(core.sleepsUntilDay({ day: 5, today: on(2026, 12, 9) }), 0);
+  });
+  test("day differences ignore daylight-saving shifts", () => {
+    assert.equal(core.daysBetween(on(2026, 10, 24), on(2026, 10, 26)), 2);
+    assert.equal(core.daysBetween(on(2026, 3, 7), on(2026, 3, 9)), 2);
+  });
+});
+
+describe("clock and preview override", () => {
+  const now = new Date(2026, 10, 10, 9, 30);
+  test("uses the device date by default", () => {
+    assert.deepEqual(core.resolveClock({ search: "", now }), {
+      today: on(2026, 11, 10),
+      previewAll: false,
+      isPreview: false
+    });
+  });
+  test("reads the local date just before midnight", () => {
+    const late = new Date(2026, 11, 4, 23, 59, 59);
+    assert.deepEqual(core.resolveClock({ search: "", now: late }).today, on(2026, 12, 4));
+  });
+  test("date override replaces today", () => {
+    assert.deepEqual(core.resolveClock({ search: "?date=2026-12-05", now }), {
+      today: on(2026, 12, 5),
+      previewAll: false,
+      isPreview: true
+    });
+  });
+  test("an impossible date is ignored", () => {
+    ["?date=2026-13-45", "?date=2026-02-30", "?date=tomorrow", "?date="].forEach((search) => {
+      assert.deepEqual(core.resolveClock({ search, now }), {
+        today: on(2026, 11, 10),
+        previewAll: false,
+        isPreview: false
+      });
+    });
+  });
+  test("preview all is flagged", () => {
+    const clock = core.resolveClock({ search: "?preview=all", now });
+    assert.equal(clock.previewAll, true);
+    assert.equal(clock.isPreview, true);
+    assert.deepEqual(clock.today, on(2026, 11, 10));
+  });
+  test("other preview values do nothing", () => {
+    assert.equal(core.resolveClock({ search: "?preview=1", now }).isPreview, false);
+  });
+});
+
+describe("progress", () => {
+  test("the storage key is per season", () => {
+    assert.notEqual(core.storageKey(2026), core.storageKey(2027));
+    assert.match(core.storageKey(2026), /2026/);
+  });
+  test("valid stored progress is restored in order", () => {
+    assert.deepEqual(core.parseProgress("[3,1]"), [1, 3]);
+  });
+  test("unreadable data is empty", () => {
+    [null, undefined, "", "not json", "{\"a\":1}", "42", "null"].forEach((raw) => {
+      assert.deepEqual(core.parseProgress(raw), []);
+    });
+  });
+  test("bad values and duplicates are dropped", () => {
+    assert.deepEqual(core.parseProgress('[3, 3, 99, "x", 1, 0, 2.5, -1, 25]'), [1, 3, 25]);
+  });
+  test("adding a day returns a new sorted list", () => {
+    const before = [1, 5];
+    const after = core.addOpened(before, 3);
+    assert.deepEqual(after, [1, 3, 5]);
+    assert.deepEqual(before, [1, 5]);
+  });
+  test("adding an opened day changes nothing", () => {
+    assert.deepEqual(core.addOpened([1, 3], 3), [1, 3]);
+  });
+  test("progress survives a round trip", () => {
+    const opened = core.addOpened(core.addOpened([], 7), 2);
+    assert.deepEqual(core.parseProgress(JSON.stringify(opened)), [2, 7]);
+  });
+});
+
+describe("tree layout", () => {
+  const layout = core.treeLayout({ seed: 2512 });
+  const ASPECT = 1.5;
+  test("places every day exactly once", () => {
+    assert.deepEqual(layout.map((slot) => slot.day).sort((a, b) => a - b), range(1, 25));
+  });
+  test("day 25 is the star at the top, the rest are ornaments", () => {
+    const star = layout.find((slot) => slot.day === 25);
+    assert.equal(star.kind, "star");
+    assert.ok(layout.every((slot) => slot.day === 25 || slot.kind === "ornament"));
+    assert.ok(layout.every((slot) => slot.day === 25 || slot.y > star.y));
+    assert.equal(star.x, 0.5);
+  });
+  test("is stable for the same seed", () => {
+    assert.deepEqual(core.treeLayout({ seed: 2512 }), layout);
+  });
+  test("a different seed rearranges the days", () => {
+    const other = core.treeLayout({ seed: 7 });
+    assert.notDeepEqual(other.map((slot) => slot.day), layout.map((slot) => slot.day));
+  });
+  test("days are not simply in reading order", () => {
+    const ornaments = layout.filter((slot) => slot.kind === "ornament").map((slot) => slot.day);
+    assert.notDeepEqual(ornaments, range(1, 24));
+  });
+  test("everything stays inside the stage with room for a 44px target on a 320px screen", () => {
+    const margin = 22 / 320;
+    layout.forEach((slot) => {
+      assert.ok(slot.x >= margin && slot.x <= 1 - margin, `day ${slot.day} x=${slot.x}`);
+      assert.ok(slot.y >= 0.2 && slot.y <= 0.95, `day ${slot.day} y=${slot.y}`);
+    });
+  });
+  test("44px tap targets never overlap, even on a 320px screen", () => {
+    const minGap = 44 / 320;
+    layout.forEach((a, i) => {
+      layout.slice(i + 1).forEach((b) => {
+        const gap = Math.hypot(a.x - b.x, (a.y - b.y) * ASPECT);
+        assert.ok(gap >= minGap, `days ${a.day} and ${b.day} are ${gap.toFixed(3)} apart`);
+      });
+    });
+  });
+});
+
+describe("moon phase", () => {
+  test("full moon on Christmas Eve 2026", () => {
+    const moon = core.moonPhase(on(2026, 12, 24));
+    assert.ok(moon.illumination > 0.95, `illumination ${moon.illumination}`);
+  });
+  test("new moon on 9 December 2026", () => {
+    assert.ok(core.moonPhase(on(2026, 12, 9)).illumination < 0.05);
+  });
+  test("waxing half moon about a week before the full moon", () => {
+    const moon = core.moonPhase(on(2026, 12, 17));
+    assert.equal(moon.waxing, true);
+    assert.ok(moon.illumination > 0.35 && moon.illumination < 0.7, `illumination ${moon.illumination}`);
+  });
+  test("waning after the full moon", () => {
+    assert.equal(core.moonPhase(on(2026, 12, 28)).waxing, false);
+  });
+});
+
+describe("messages", () => {
+  test("plaque before the season counts sleeps to the first ornament", () => {
+    assert.deepEqual(core.plaqueText(core.seasonState(on(2026, 11, 10))), {
+      headline: "21 sleeps",
+      detail: "until the first ornament"
+    });
+  });
+  test("plaque uses the singular for one sleep", () => {
+    assert.equal(core.plaqueText(core.seasonState(on(2026, 11, 30))).headline, "1 sleep");
+    assert.equal(core.plaqueText(core.seasonState(on(2026, 12, 24))).headline, "1 sleep");
+  });
+  test("plaque during the season counts sleeps to Christmas", () => {
+    assert.deepEqual(core.plaqueText(core.seasonState(on(2026, 12, 9))), {
+      headline: "16 sleeps",
+      detail: "until Christmas"
+    });
+  });
+  test("plaque greets on and after Christmas Day", () => {
+    assert.equal(core.plaqueText(core.seasonState(on(2026, 12, 25))).headline, "Merry Christmas");
+    assert.equal(core.plaqueText(core.seasonState(on(2027, 1, 2))).headline, "Merry Christmas");
+  });
+  test("locked message gives the date and the wait", () => {
+    assert.equal(
+      core.lockedMessage({ day: 12, today: on(2026, 12, 9) }),
+      "Opens on 12 December, 3 sleeps to go"
+    );
+    assert.equal(
+      core.lockedMessage({ day: 10, today: on(2026, 12, 9) }),
+      "Opens on 10 December, 1 sleep to go"
+    );
+  });
+  test("card kicker counts down to Christmas", () => {
+    assert.equal(core.cardKicker(1), "24 days to Christmas");
+    assert.equal(core.cardKicker(23), "2 days to Christmas");
+    assert.equal(core.cardKicker(24), "Christmas Eve");
+    assert.equal(core.cardKicker(25), "Christmas Day");
+  });
+  test("accessible label states the day and what will happen", () => {
+    const today = on(2026, 12, 9);
+    assert.equal(core.dayLabel({ day: 12, status: "locked", today }), "12 December, locked. Opens in 3 sleeps");
+    assert.equal(core.dayLabel({ day: 9, status: "available", today }), "9 December, ready to open");
+    assert.equal(core.dayLabel({ day: 2, status: "opened", today }), "2 December, opened. Show again");
+  });
+});

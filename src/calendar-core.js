@@ -1,0 +1,220 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  } else {
+    root.AdventCore = api;
+  }
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const TOTAL_DAYS = 25;
+  const CHRISTMAS_DAY = 25;
+  const DECEMBER = 12;
+  const MS_PER_DAY = 86400000;
+
+  const toLocalDay = (date) => ({
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,
+    day: date.getDate()
+  });
+
+  const utcMs = ({ year, month, day }) => Date.UTC(year, month - 1, day);
+
+  const daysBetween = (from, to) => Math.round((utcMs(to) - utcMs(from)) / MS_PER_DAY);
+
+  const parseDay = (text) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || "");
+    if (!match) return null;
+    const candidate = { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+    const roundTrip = new Date(utcMs(candidate));
+    const isRealDate =
+      roundTrip.getUTCFullYear() === candidate.year &&
+      roundTrip.getUTCMonth() + 1 === candidate.month &&
+      roundTrip.getUTCDate() === candidate.day;
+    return isRealDate ? candidate : null;
+  };
+
+  /* Product choice: the date on which the calendar resets for a new season.
+     From this month onward the page shows the coming December, locked.
+     Before it, the page shows last December with every day open. */
+  const SEASON_RESET_MONTH = 11;
+  const seasonYearFor = (today) =>
+    today.month >= SEASON_RESET_MONTH ? today.year : today.year - 1;
+
+  const decemberDay = (today, day) => ({ year: seasonYearFor(today), month: DECEMBER, day });
+
+  const resolveClock = ({ search, now }) => {
+    const params = new URLSearchParams(search || "");
+    const override = parseDay(params.get("date"));
+    const previewAll = params.get("preview") === "all";
+    return {
+      today: override || toLocalDay(now),
+      previewAll,
+      isPreview: previewAll || override !== null
+    };
+  };
+
+  const sleepsUntilDay = ({ day, today }) =>
+    Math.max(0, daysBetween(today, decemberDay(today, day)));
+
+  const isUnlocked = ({ day, today, previewAll }) =>
+    previewAll === true || sleepsUntilDay({ day, today }) === 0;
+
+  const dayStatus = ({ day, today, previewAll, opened }) => {
+    if (!isUnlocked({ day, today, previewAll })) return "locked";
+    return opened.includes(day) ? "opened" : "available";
+  };
+
+  const seasonState = (today) => {
+    const untilStart = daysBetween(today, decemberDay(today, 1));
+    const untilChristmas = daysBetween(today, decemberDay(today, CHRISTMAS_DAY));
+    const phase =
+      untilStart > 0 ? "before" : untilChristmas > 0 ? "during" : untilChristmas === 0 ? "christmas" : "after";
+    return {
+      seasonYear: seasonYearFor(today),
+      phase,
+      daysUntilStart: Math.max(0, untilStart),
+      daysUntilChristmas: Math.max(0, untilChristmas)
+    };
+  };
+
+  const storageKey = (seasonYear) => `advent-calendar:${seasonYear}:opened`;
+
+  const isCalendarDay = (value) => Number.isInteger(value) && value >= 1 && value <= TOTAL_DAYS;
+
+  const sortedUnique = (days) => [...new Set(days)].sort((a, b) => a - b);
+
+  const parseProgress = (raw) => {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? sortedUnique(parsed.filter(isCalendarDay)) : [];
+    } catch (error) {
+      return [];
+    }
+  };
+
+  const addOpened = (opened, day) => sortedUnique([...opened, day]);
+
+  const seededRandom = (seed) => {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  const shuffled = (items, random) =>
+    items
+      .map((item) => ({ item, order: random() }))
+      .sort((a, b) => a.order - b.order)
+      .map(({ item }) => item);
+
+  /* Fractions of the 2:3 stage. Shared with the scene painter so the
+     painted tree always sits under the ornaments. */
+  const TREE = {
+    star: { x: 0.5, y: 0.292 },
+    rows: [
+      { count: 2, halfWidth: 0.075 },
+      { count: 3, halfWidth: 0.15 },
+      { count: 4, halfWidth: 0.225 },
+      { count: 5, halfWidth: 0.3 },
+      { count: 5, halfWidth: 0.34 },
+      { count: 5, halfWidth: 0.38 }
+    ],
+    firstRowY: 0.39,
+    rowGap: 0.099,
+    jitterX: 0.005,
+    jitterY: 0.003
+  };
+  const ORNAMENT_SIZE = 0.118;
+  const STAR_SIZE = 0.17;
+
+  const round4 = (value) => Math.round(value * 10000) / 10000;
+
+  const treeLayout = ({ seed }) => {
+    const random = seededRandom(seed);
+    const jitter = (amount) => (random() * 2 - 1) * amount;
+    const slots = TREE.rows.flatMap((row, rowIndex) =>
+      Array.from({ length: row.count }, (_, column) => ({
+        x: round4(0.5 - row.halfWidth + (2 * row.halfWidth * column) / (row.count - 1) + jitter(TREE.jitterX)),
+        y: round4(TREE.firstRowY + rowIndex * TREE.rowGap + jitter(TREE.jitterY))
+      }))
+    );
+    const days = shuffled(Array.from({ length: slots.length }, (_, index) => index + 1), random);
+    const ornaments = slots.map((slot, index) => ({ day: days[index], kind: "ornament", ...slot }));
+    return [{ day: CHRISTMAS_DAY, kind: "star", ...TREE.star }, ...ornaments];
+  };
+
+  const SYNODIC_MONTH_DAYS = 29.530588853;
+  const REFERENCE_NEW_MOON_JD = 2451550.1;
+  const UNIX_EPOCH_JD = 2440587.5;
+
+  const moonPhase = (today) => {
+    const noonJd = (utcMs(today) + MS_PER_DAY / 2) / MS_PER_DAY + UNIX_EPOCH_JD;
+    const cycles = (noonJd - REFERENCE_NEW_MOON_JD) / SYNODIC_MONTH_DAYS;
+    const phase = cycles - Math.floor(cycles);
+    return {
+      phase,
+      illumination: (1 - Math.cos(2 * Math.PI * phase)) / 2,
+      waxing: phase < 0.5
+    };
+  };
+
+  const sleeps = (count) => `${count} ${count === 1 ? "sleep" : "sleeps"}`;
+
+  const plaqueText = (state) => {
+    if (state.phase === "before") {
+      return { headline: sleeps(state.daysUntilStart), detail: "until the first ornament" };
+    }
+    if (state.phase === "during") {
+      return { headline: sleeps(state.daysUntilChristmas), detail: "until Christmas" };
+    }
+    return { headline: "Merry Christmas", detail: "every ornament is yours to open" };
+  };
+
+  const lockedMessage = ({ day, today }) =>
+    `Opens on ${day} December, ${sleeps(sleepsUntilDay({ day, today }))} to go`;
+
+  const cardKicker = (day) => {
+    if (day === CHRISTMAS_DAY) return "Christmas Day";
+    if (day === CHRISTMAS_DAY - 1) return "Christmas Eve";
+    return `${CHRISTMAS_DAY - day} days to Christmas`;
+  };
+
+  const dayLabel = ({ day, status, today }) => {
+    if (status === "locked") {
+      return `${day} December, locked. Opens in ${sleeps(sleepsUntilDay({ day, today }))}`;
+    }
+    return status === "opened" ? `${day} December, opened. Show again` : `${day} December, ready to open`;
+  };
+
+  return {
+    TOTAL_DAYS,
+    TREE,
+    ORNAMENT_SIZE,
+    STAR_SIZE,
+    seededRandom,
+    shuffled,
+    toLocalDay,
+    parseDay,
+    daysBetween,
+    seasonYearFor,
+    resolveClock,
+    isUnlocked,
+    seasonState,
+    sleepsUntilDay,
+    dayStatus,
+    storageKey,
+    parseProgress,
+    addOpened,
+    treeLayout,
+    moonPhase,
+    plaqueText,
+    lockedMessage,
+    cardKicker,
+    dayLabel
+  };
+});

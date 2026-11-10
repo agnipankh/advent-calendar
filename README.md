@@ -1,0 +1,61 @@
+# Christmas Advent Calendar
+
+An interactive advent calendar: a Christmas tree with one ornament for each day from 1 to 24 December and a star for Christmas Day. Each day opens a story card with a tradition from somewhere in the world and something small to try. It is the Christmas sibling of diwali.snapnana.com.
+
+The site is static. It has no build step and no runtime dependencies.
+
+## Run it
+
+```sh
+npm start        # serves http://localhost:8025
+npm test         # runs the rule and content tests (Node 20 or later)
+```
+
+You can also open `index.html` directly from disk.
+
+## Preview days before December
+
+Days are locked until their date, so in November every ornament is locked. Add a parameter to the URL to preview:
+
+| URL | Effect |
+|---|---|
+| `?date=2026-12-09` | Behave as if today were 9 December 2026. |
+| `?preview=all` | Open every day. |
+
+A gold notice at the top shows when a preview is active. Days opened during a preview are not saved.
+
+## How it works
+
+| File | Role |
+|---|---|
+| `src/calendar-core.js` | All rules as pure functions: season year, unlocking, countdowns, saved progress, ornament layout, moon phase, messages. Tested in `tests/`. |
+| `src/app.js` | Reads the clock and storage, renders the ornaments and cards, handles input. Holds no rules. |
+| `src/scene.js` | Paints the night scene on a canvas: sky, moon, hills, village, tree, lights, snow. |
+| `assets/advent-days-data.js` | The 25 story cards. |
+| `openspec/` | The requirements this site was built against. |
+
+- **Unlocking.** Day N opens at local midnight on N December. Earlier days stay open.
+- **Season year.** The calendar needs no yearly edit. From 1 November it shows the coming December, locked. From January to October it shows last December, fully open. To change the reset month, edit `SEASON_RESET_MONTH` in `src/calendar-core.js`.
+- **Saved progress.** Opened days are stored in the browser's `localStorage` under `advent-calendar:<year>:opened`. Progress is per device and per address, so `file://` and `http://localhost` keep separate progress.
+- **Moon.** The moon shows the real phase for the date. In 2026 it is new on 9 December and full on 24 December.
+- **Scene.** Each opened day lights more bulbs on the tree and more windows in the village.
+
+The date lock runs in the browser only. Anyone can bypass it by changing the device clock or adding `?preview=all`.
+
+## Edit the content
+
+Each entry in `assets/advent-days-data.js` has these fields:
+
+| Field | Meaning |
+|---|---|
+| `day` | 1 to 25. |
+| `title` | Card heading, up to 32 characters. |
+| `emoji` | One emoji, shown in the card header. |
+| `place` | Country or region. |
+| `story` | 35 to 65 words. |
+| `tryThis` | One activity, 8 to 22 words. |
+| `cardImage` | Optional. Path to a picture that replaces the emoji header. |
+
+Run `npm test` after editing. The content test checks every entry against these limits.
+
+To rearrange the days on the tree, change `LAYOUT_SEED` in `src/app.js`.

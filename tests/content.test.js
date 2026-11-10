@@ -1,0 +1,35 @@
+"use strict";
+const { test, describe } = require("node:test");
+const assert = require("node:assert/strict");
+const core = require("../src/calendar-core.js");
+const content = require("../assets/advent-days-data.js");
+
+const words = (text) => text.trim().split(/\s+/).length;
+
+describe("calendar content", () => {
+  test("has one entry for every day, in order", () => {
+    assert.deepEqual(
+      content.days.map((entry) => entry.day),
+      Array.from({ length: core.TOTAL_DAYS }, (_, index) => index + 1)
+    );
+  });
+
+  content.days.forEach((entry) => {
+    test(`day ${entry.day} is complete and fits its card`, () => {
+      assert.ok(entry.title.length >= 3 && entry.title.length <= 32, `title length ${entry.title.length}`);
+      assert.ok(entry.place.length >= 3 && entry.place.length <= 28, `place length ${entry.place.length}`);
+      assert.ok([...new Intl.Segmenter().segment(entry.emoji)].length === 1, "emoji is a single symbol");
+      assert.ok(words(entry.story) >= 35 && words(entry.story) <= 65, `story has ${words(entry.story)} words`);
+      assert.ok(words(entry.tryThis) >= 8 && words(entry.tryThis) <= 22, `activity has ${words(entry.tryThis)} words`);
+      assert.doesNotMatch(entry.story + entry.tryThis, /[<>\n]/);
+    });
+  });
+
+  test("no emoji is used more than twice", () => {
+    const counts = content.days.reduce(
+      (tally, entry) => ({ ...tally, [entry.emoji]: (tally[entry.emoji] || 0) + 1 }),
+      {}
+    );
+    assert.ok(Object.values(counts).every((count) => count <= 2));
+  });
+});

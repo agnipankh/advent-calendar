@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="An interactive Christmas advent calendar. Open one ornament each day from 1 December to discover a tradition from around the world." />
+  <meta name="theme-color" content="#070b24" />
+  <meta name="color-scheme" content="dark" />
+  <title>Christmas Advent Calendar</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Poppins:wght@300;400;500&display=swap"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+
+  <link rel="stylesheet" href="style.css?v=5" />
+</head>
+<body>
+  <main class="stage" id="stage">
+    <canvas id="scene" class="scene" aria-hidden="true"></canvas>
+
+    <header class="banner">
+      <h1 class="banner-text">Countdown to Christmas</h1>
+    </header>
+
+    <p class="plaque" id="plaque" aria-live="polite">
+      <strong class="plaque-headline" id="plaque-headline"></strong>
+      <span class="plaque-detail" id="plaque-detail"></span>
+    </p>
+
+    <nav class="tree" id="tree" aria-label="Advent calendar days"></nav>
+
+    <canvas id="snow-front" class="scene snow-front" aria-hidden="true"></canvas>
+
+    <p class="preview-notice" id="preview-notice" hidden>
+      <span id="preview-text"></span>
+      <a href="index.html" id="preview-exit">Exit preview</a>
+    </p>
+
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
+
+    <div class="utilities" aria-label="Calendar controls">
+      <button class="utility-button" id="sound-button" type="button" aria-pressed="true" aria-label="Sound" title="Sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+          <path class="sound-waves" d="M15 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <path class="sound-off" d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </button>
+      <button class="utility-button" id="guide-button" type="button" aria-haspopup="dialog" aria-label="How the calendar works" title="How it works">
+        <span aria-hidden="true">i</span>
+      </button>
+    </div>
+  </main>
+
+  <dialog class="card" id="card" aria-labelledby="card-title">
+    <article class="card-body">
+      <button class="card-close" id="card-close" type="button" aria-label="Close">×</button>
+      <div class="card-hero" id="card-hero">
+        <span class="card-emoji" id="card-emoji" aria-hidden="true"></span>
+        <div class="card-heading">
+          <p class="card-kicker" id="card-kicker"></p>
+          <h2 class="card-title" id="card-title"></h2>
+        </div>
+      </div>
+      <div class="card-text">
+        <p class="card-place" id="card-place"></p>
+        <p class="card-story" id="card-story"></p>
+        <div class="card-try">
+          <p class="card-try-label">Try this today</p>
+          <p class="card-try-text" id="card-try"></p>
+        </div>
+        <button class="card-continue" id="card-continue" type="button">Back to the tree</button>
+      </div>
+    </article>
+  </dialog>
+
+  <dialog class="card guide" id="guide" aria-labelledby="guide-title">
+    <article class="card-body">
+      <button class="card-close" id="guide-close" type="button" aria-label="Close">×</button>
+      <div class="card-text">
+        <p class="card-kicker">A little guide</p>
+        <h2 class="card-title" id="guide-title">One ornament a day</h2>
+        <p class="card-story">Each ornament holds a Christmas tradition from somewhere in the world, and something small to try that day.</p>
+        <ul class="guide-list">
+          <li><strong>A new ornament opens each morning</strong> from 1 December. The star at the top is for Christmas Day.</li>
+          <li><strong>Missed a day?</strong> Earlier ornaments stay open, and you can revisit any you have opened.</li>
+          <li><strong>Watch the tree.</strong> More lights come on with every ornament you open.</li>
+          <li><strong>Look at the moon.</strong> It shows tonight's real phase.</li>
+        </ul>
+        <button class="card-continue" id="guide-continue" type="button">Back to the tree</button>
+      </div>
+    </article>
+  </dialog>
+
+  <noscript>
+    <p class="noscript">This calendar needs JavaScript to open its ornaments.</p>
+  </noscript>
+
+  <script src="assets/advent-days-data.js"></script>
+  <script src="src/calendar-core.js"></script>
+  <script src="src/scene.js?v=2"></script>
+  <script src="src/app.js?v=2"></script>
+</body>
+</html>
