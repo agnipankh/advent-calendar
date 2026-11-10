@@ -158,6 +158,10 @@ body {
   color: var(--red);
 }
 
+.plaque-headline[data-long="true"] {
+  font-size: 3.9cqw;
+}
+
 .plaque-detail {
   font-size: 2cqw;
   line-height: 1.3;
@@ -385,10 +389,10 @@ body {
   transform: scale(1.06);
 }
 
-/* Today's unopened day swings and pulses to invite a tap. */
+/* Today's unopened day pulses to invite a tap. It stays still so that
+   snow can rest on it like the others. */
 .day[data-today="true"][data-status="available"] .bauble {
-  animation: sway 2.4s ease-in-out infinite;
-  transform-origin: 50% -20%;
+  animation: beckon 1.8s ease-in-out infinite;
 }
 
 .day[data-today="true"][data-status="available"]::before {
@@ -473,9 +477,9 @@ body {
   50% { transform: scale(1.15) rotate(45deg); opacity: 1; }
 }
 
-@keyframes sway {
-  0%, 100% { transform: rotate(-7deg); }
-  50% { transform: rotate(7deg); }
+@keyframes beckon {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.28); }
 }
 
 @keyframes halo {

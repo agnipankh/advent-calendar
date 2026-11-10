@@ -130,8 +130,10 @@
     jitterX: 0.005,
     jitterY: 0.003
   };
-  const ORNAMENT_SIZE = 0.118;
-  const STAR_SIZE = 0.17;
+  /* Painted ball diameter and star width, as fractions of the stage width.
+     style.css sizes the sprites to match. */
+  const ORNAMENT_SIZE = 0.102;
+  const STAR_SIZE = 0.16;
 
   const round4 = (value) => Math.round(value * 10000) / 10000;
 
@@ -173,7 +175,7 @@
     if (state.phase === "during") {
       return { headline: sleeps(state.daysUntilChristmas), detail: "until Christmas" };
     }
-    return { headline: "Merry Christmas", detail: "every ornament is yours to open" };
+    return { headline: "Merry Christmas", detail: "every ornament is open" };
   };
 
   const lockedMessage = ({ day, today }) =>

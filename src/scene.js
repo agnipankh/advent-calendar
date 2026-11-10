@@ -4,15 +4,41 @@
    Depth order, back to front:
      main canvas  : the background painting if one loads, otherwise a
                     code-drawn sky, moon, hills, village and tree; then far
-                    snowfall, star glow and fairy lights
+                    snowfall (hidden where the tree stands, so it passes
+                    behind it), star glow and fairy lights
      DOM          : ornaments
-     front canvas : near snowfall */
+     front canvas : near snowfall. A near flake that touches an ornament or
+                    the star stops there and adds to the snow resting on it;
+                    the pile it must reach grows as the snow builds up */
 (function (root) {
   "use strict";
 
   const core = root.AdventCore;
   const TAU = Math.PI * 2;
   const MAX_PIXEL_RATIO = 2;
+  const MAX_FRAME_SECONDS = 0.05;
+  /* Resting snow depth runs from 0 (bare) to 1 (a full cap). */
+  const RESTING = { startMin: 0.12, startRange: 0.2, still: 0.7, gainPerRadius: 5.5, settleSeconds: 1.4, puff: 5 };
+  /* The band of painted snow under the tree where missed flakes come to
+     rest, and how long one takes to melt into it. */
+  const GROUND = { settleSeconds: 2.6, edge: 0.035, farFade: 0.1 };
+  /* Each flake comes to rest at its own `ground` height: far flakes on the
+     snow behind the tree, near flakes on the snow in front of it.
+
+     Outline of the tree in the background painting, as half-widths at
+     heights down the stage. Far snow is hidden inside it. */
+  const PAINTED_TREE = [
+    { y: 0.2, half: 0.004 },
+    { y: 0.25, half: 0.05 },
+    { y: 0.3, half: 0.09 },
+    { y: 0.4, half: 0.16 },
+    { y: 0.5, half: 0.23 },
+    { y: 0.6, half: 0.3 },
+    { y: 0.7, half: 0.37 },
+    { y: 0.8, half: 0.44 },
+    { y: 0.87, half: 0.465 },
+    { y: 0.915, half: 0.2 }
+  ];
   const BULB_COLOURS = ["#ffe6b0", "#ffe6b0", "#ffd27a", "#ff9a9a", "#b9dcff"];
   const MOON = { x: 0.118, y: 0.17, radius: 0.047, thinnestCrescent: 0.07 };
   const HOUSES = [
@@ -74,7 +100,7 @@
     }));
   };
 
-  const buildFlakes = ({ count, seed, radius, fall, sway, alpha }) => {
+  const buildFlakes = ({ count, seed, radius, fall, sway, alpha, ground }) => {
     const random = core.seededRandom(seed);
     const between = ([low, high]) => low + random() * (high - low);
     return times(count).map(() => ({
@@ -84,12 +110,13 @@
       fall: between(fall),
       sway: between(sway),
       phase: random() * TAU,
-      alpha: between(alpha)
+      alpha: between(alpha),
+      ground: between(ground)
     }));
   };
 
-  const FAR_SNOW = { seed: 404, radius: [0.0014, 0.0034], fall: [0.014, 0.034], sway: [0.004, 0.014], alpha: [0.3, 0.65] };
-  const NEAR_SNOW = { seed: 909, radius: [0.0032, 0.0074], fall: [0.045, 0.105], sway: [0.008, 0.024], alpha: [0.75, 1] };
+  const FAR_SNOW = { seed: 404, radius: [0.0014, 0.0034], fall: [0.014, 0.034], sway: [0.004, 0.014], alpha: [0.3, 0.65], ground: [0.74, 0.86] };
+  const NEAR_SNOW = { seed: 909, radius: [0.0032, 0.0074], fall: [0.045, 0.105], sway: [0.008, 0.024], alpha: [0.75, 1], ground: [0.895, 0.97] };
 
   const loadImage = (src, onLoad) => {
     if (!src) return;
@@ -98,7 +125,7 @@
     image.src = src;
   };
 
-  const create = ({ canvas, frontCanvas, tree, reducedMotion, backgroundSrc }) => {
+  const create = ({ canvas, frontCanvas, tree, perches, reducedMotion, backgroundSrc }) => {
     const ctx = canvas.getContext("2d");
     const front = frontCanvas.getContext("2d");
     const backLayer = document.createElement("canvas");
@@ -107,7 +134,19 @@
     const bulbs = buildBulbs(tree, tiers);
     const stars = buildStars();
     const farFlakes = buildFlakes({ ...FAR_SNOW, count: reducedMotion ? 40 : 80 });
-    const nearFlakes = buildFlakes({ ...NEAR_SNOW, count: reducedMotion ? 24 : 55 });
+    const depthSeed = core.seededRandom(606);
+    /* Simulation state: the falling near flakes and how much snow rests on
+       each ornament. This is the only data here that changes over time. */
+    const snow = {
+      flakes: buildFlakes({ ...NEAR_SNOW, count: reducedMotion ? 24 : 55 }),
+      settling: [],
+      depth: new Map(
+        perches.map((perch) => [
+          perch.day,
+          reducedMotion ? RESTING.still : RESTING.startMin + depthSeed() * RESTING.startRange
+        ])
+      )
+    };
     /* Set once the painting has loaded. Until then, and if it never loads,
        the code-drawn scene is shown. */
     const art = { image: null };
@@ -116,7 +155,7 @@
       height: 0,
       state: { progress: 0, moon: { phase: 0, illumination: 0, waxing: true }, starLit: false }
     };
-    const loop = { frame: 0, running: false };
+    const loop = { frame: 0, running: false, last: 0 };
 
     const px = (fraction) => fraction * view.width;
     const py = (fraction) => fraction * view.height;
@@ -476,14 +515,17 @@
       c.restore();
     };
 
+    /* Far flakes loop from the top of the stage down to their own ground
+       height, fading out as they reach it. */
     const paintSnow = (c, flakes, time) => {
       c.fillStyle = "#ffffff";
       flakes.forEach((flake) => {
-        c.globalAlpha = flake.alpha;
+        const fallen = (flake.y + time * flake.fall) % 1;
+        c.globalAlpha = flake.alpha * Math.min(1, (1 - fallen) / GROUND.farFade);
         c.beginPath();
         c.arc(
           px(flake.x + Math.sin(time * 0.7 + flake.phase) * flake.sway),
-          py((flake.y + time * flake.fall) % 1),
+          py(fallen * flake.ground),
           px(flake.radius),
           0,
           TAU
@@ -493,21 +535,216 @@
       c.globalAlpha = 1;
     };
 
+    /* ---------- Snow that lands on the ornaments ---------- */
+
+    const flakeX = (flake, time) => flake.x + Math.sin(time * 0.7 + flake.phase) * flake.sway;
+
+    const freshFlake = (overrides) => ({
+      ...buildFlakes({ ...NEAR_SNOW, count: 1, seed: Math.floor(Math.random() * 1e9) })[0],
+      x: GROUND.edge + Math.random() * (1 - 2 * GROUND.edge),
+      y: -0.03,
+      ...overrides
+    });
+
+    /* A ball's snow cap, described once and used both to draw it and to
+       decide where a falling flake comes to rest. `turn` is the angle from
+       the top of the ball; the result is the distance from the ball's centre
+       to the top of the snow in that direction, in pixels. */
+    const capOf = (perch) => {
+      const depth = snow.depth.get(perch.day);
+      const radius = px(perch.radius) * 0.97;
+      const spread = 0.5 + 0.5 * depth;
+      const thickness = px(perch.radius) * (0.04 + 0.48 * depth);
+      const reach = (turn) => {
+        const along = (turn + spread) / (2 * spread);
+        if (along <= 0 || along >= 1) return radius;
+        const lump = 1 + 0.14 * Math.sin(along * 9 + perch.day * 1.7);
+        return radius + thickness * Math.sin(Math.PI * along) ** 0.55 * lump;
+      };
+      return { radius, spread, thickness, reach, catchTurn: spread + 0.12 };
+    };
+
+    /* The star's snow: a mound on each side arm and a small one on the tip. */
+    const moundsOf = (perch) => {
+      const depth = snow.depth.get(perch.day);
+      const cx = px(perch.x);
+      const cy = py(perch.y);
+      const radius = px(perch.radius);
+      const height = radius * (0.04 + 0.26 * depth);
+      const arm = cy - radius * 0.3;
+      return [
+        { left: cx - radius * 0.9, right: cx - radius * 0.24, base: arm, height },
+        { left: cx + radius * 0.24, right: cx + radius * 0.9, base: arm, height },
+        { left: cx - radius * 0.13, right: cx + radius * 0.13, base: cy - radius * 0.86, height: height * 0.7 }
+      ];
+    };
+
+    const moundTop = (mound, x) => {
+      const along = (x - mound.left) / (mound.right - mound.left);
+      return mound.base - mound.height * Math.sin(Math.PI * along) ** 0.7;
+    };
+
+    /* Height in pixels of the snow surface straight below a flake at pixel
+       column x, or null where this ornament has nowhere for snow to rest. */
+    const surfaceBelow = (perch, x) => {
+      if (perch.kind !== "ornament") {
+        const mound = moundsOf(perch).find((candidate) => x > candidate.left && x < candidate.right);
+        return mound ? moundTop(mound, x) : null;
+      }
+      const cap = capOf(perch);
+      const offset = x - px(perch.x);
+      if (Math.abs(offset) >= cap.radius) return null;
+      const firstGuess = Math.asin(offset / cap.radius);
+      const turn = Math.asin(Math.max(-1, Math.min(1, offset / cap.reach(firstGuess))));
+      if (Math.abs(turn) > cap.catchTurn) return null;
+      return py(perch.y) - cap.reach(turn) * Math.cos(turn);
+    };
+
+    const restingPlace = (x, fromY, toY) =>
+      perches
+        .filter((perch) => snow.depth.get(perch.day) < 1)
+        .map((perch) => ({ perch, surface: surfaceBelow(perch, x) }))
+        .find(({ surface }) => surface !== null && fromY < surface && toY >= surface) || null;
+
+    const stepSnow = (time, seconds) => {
+      const landed = [];
+      snow.flakes = snow.flakes.map((flake) => {
+        const nextY = flake.y + flake.fall * seconds;
+        const x = px(flakeX(flake, time));
+        const reach = px(flake.radius);
+        const hit = restingPlace(x, py(flake.y) + reach, py(nextY) + reach);
+        if (hit) {
+          const gain = flake.radius * RESTING.gainPerRadius;
+          snow.depth.set(hit.perch.day, Math.min(1, snow.depth.get(hit.perch.day) + gain));
+          landed.push({ x, y: hit.surface - reach, radius: reach, alpha: flake.alpha, since: time, lasts: RESTING.settleSeconds });
+          return freshFlake({});
+        }
+        if (nextY >= flake.ground) {
+          landed.push({ x, y: py(flake.ground), radius: reach, alpha: flake.alpha, since: time, lasts: GROUND.settleSeconds });
+          return freshFlake({});
+        }
+        return { ...flake, y: nextY };
+      });
+      snow.settling = [...snow.settling, ...landed].filter((flake) => time - flake.since < flake.lasts);
+    };
+
+    const snowFill = (c, top, bottom) => {
+      const fill = c.createLinearGradient(0, top, 0, bottom);
+      fill.addColorStop(0, "#ffffff");
+      fill.addColorStop(0.55, "#f3f1ea");
+      fill.addColorStop(1, "#c3cfe6");
+      return fill;
+    };
+
+    const paintBallCap = (c, perch) => {
+      const cap = capOf(perch);
+      const cx = px(perch.x);
+      const cy = py(perch.y);
+      const steps = 18;
+      c.beginPath();
+      c.arc(cx, cy, cap.radius, -Math.PI / 2 - cap.spread, -Math.PI / 2 + cap.spread);
+      times(steps + 1).forEach((i) => {
+        const turn = cap.spread - (2 * cap.spread * i) / steps;
+        const reach = cap.reach(turn);
+        c.lineTo(cx + Math.sin(turn) * reach, cy - Math.cos(turn) * reach);
+      });
+      c.closePath();
+      c.fillStyle = snowFill(c, cy - cap.radius - cap.thickness, cy - cap.radius * 0.55);
+      c.fill();
+    };
+
+    const paintMounds = (c, perch) => {
+      const steps = 12;
+      moundsOf(perch).forEach((mound) => {
+        c.beginPath();
+        c.moveTo(mound.left, mound.base);
+        times(steps + 1).forEach((i) => {
+          const x = mound.left + ((mound.right - mound.left) * i) / steps;
+          c.lineTo(x, moundTop(mound, x));
+        });
+        c.closePath();
+        c.fillStyle = snowFill(c, mound.base - mound.height, mound.base);
+        c.fill();
+      });
+    };
+
+    const paintRestingSnow = (c) => {
+      perches
+        .filter((perch) => snow.depth.get(perch.day) > 0)
+        .forEach((perch) => (perch.kind === "ornament" ? paintBallCap : paintMounds)(c, perch));
+    };
+
+    const paintNearFlakes = (c, time) => {
+      c.fillStyle = "#ffffff";
+      snow.settling.forEach((flake) => {
+        c.globalAlpha = flake.alpha * (1 - (time - flake.since) / flake.lasts);
+        c.beginPath();
+        c.arc(flake.x, flake.y, flake.radius, 0, TAU);
+        c.fill();
+      });
+      snow.flakes.forEach((flake) => {
+        c.globalAlpha = flake.alpha;
+        c.beginPath();
+        c.arc(px(flakeX(flake, time)), py(flake.y), px(flake.radius), 0, TAU);
+        c.fill();
+      });
+      c.globalAlpha = 1;
+    };
+
+    /* Far snow falls behind the painted tree: it is drawn everywhere except
+       inside the tree's outline. The code-drawn fallback tree is painted
+       over the far snow instead, so it needs no outline. */
+    const paintFarSnow = (c, time) => {
+      if (!art.image) {
+        paintSnow(c, farFlakes, time);
+        return;
+      }
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, view.width, view.height);
+      PAINTED_TREE.forEach((point, i) => c[i === 0 ? "moveTo" : "lineTo"](px(0.5 - point.half), py(point.y)));
+      [...PAINTED_TREE].reverse().forEach((point) => c.lineTo(px(0.5 + point.half), py(point.y)));
+      c.closePath();
+      c.clip("evenodd");
+      paintSnow(c, farFlakes, time);
+      c.restore();
+    };
+
     const paintFrame = (time) => {
       if (view.width === 0) return;
       ctx.drawImage(backLayer, 0, 0);
       if (!art.image) paintStars(ctx, time);
-      paintSnow(ctx, farFlakes, time);
+      paintFarSnow(ctx, time);
       paintStarGlow(ctx, time);
       ctx.drawImage(treeLayer, 0, 0);
       paintBulbs(ctx, time);
       front.clearRect(0, 0, view.width, view.height);
-      paintSnow(front, nearFlakes, time);
+      paintRestingSnow(front);
+      paintNearFlakes(front, time);
     };
 
     const tick = (timestamp) => {
-      paintFrame(timestamp / 1000);
+      const time = timestamp / 1000;
+      const seconds = Math.min(MAX_FRAME_SECONDS, loop.last ? time - loop.last : 0);
+      loop.last = time;
+      stepSnow(time, seconds);
+      paintFrame(time);
       loop.frame = loop.running ? requestAnimationFrame(tick) : 0;
+    };
+
+    /* Knocks the snow off one ornament; it falls away as a few flakes. */
+    const shake = (day) => {
+      const perch = perches.find((candidate) => candidate.day === day);
+      if (!perch || reducedMotion || snow.depth.get(day) <= 0) return;
+      snow.depth.set(day, 0);
+      const aspect = view.width / view.height;
+      const puff = times(RESTING.puff).map(() =>
+        freshFlake({
+          x: perch.x + (Math.random() * 2 - 1) * perch.radius,
+          y: perch.y - perch.radius * aspect * (0.2 + Math.random() * 0.8)
+        })
+      );
+      snow.flakes = [...snow.flakes.slice(RESTING.puff), ...puff];
     };
 
     const start = () => {
@@ -517,6 +754,7 @@
       }
       if (loop.running) return;
       loop.running = true;
+      loop.last = 0;
       loop.frame = requestAnimationFrame(tick);
     };
 
@@ -559,7 +797,7 @@
     resize();
     start();
 
-    return { setState };
+    return { setState, shake };
   };
 
   root.AdventScene = { create };

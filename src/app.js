@@ -71,10 +71,19 @@
     cardTry: byId("card-try")
   };
 
+  const layout = core.treeLayout({ seed: LAYOUT_SEED });
+
   const scene = root.AdventScene.create({
     canvas: byId("scene"),
     frontCanvas: byId("snow-front"),
     tree: core.TREE,
+    perches: layout.map((slot) => ({
+      day: slot.day,
+      kind: slot.kind,
+      x: slot.x,
+      y: slot.y,
+      radius: (slot.kind === "star" ? core.STAR_SIZE : core.ORNAMENT_SIZE) / 2
+    })),
     reducedMotion,
     backgroundSrc: "assets/images/background.jpg"
   });
@@ -167,8 +176,7 @@
     return button;
   };
 
-  const dayButtons = core
-    .treeLayout({ seed: LAYOUT_SEED })
+  const dayButtons = layout
     .slice()
     .sort((a, b) => a.day - b.day)
     .map(createDayButton);
@@ -188,6 +196,7 @@
   const renderPlaque = () => {
     const text = core.plaqueText(core.seasonState(app.clock.today));
     elements.plaqueHeadline.textContent = text.headline;
+    elements.plaqueHeadline.dataset.long = String(text.headline.length > 10);
     elements.plaqueDetail.textContent = text.detail;
   };
 
@@ -262,6 +271,7 @@
   const activateDay = (day, button) => {
     refreshClock();
     const status = statusOf(day);
+    scene.shake(day);
     if (status === "locked") {
       replayAnimation(button, "is-refused");
       showToast(core.lockedMessage({ day, today: app.clock.today }));
