@@ -344,6 +344,11 @@
   elements.cardImage.addEventListener("load", () => elements.cardHero.classList.add("has-image"));
   elements.cardImage.addEventListener("error", () => elements.cardHero.classList.remove("has-image"));
 
+  /* The painted velvet ribbon replaces the CSS-drawn one once it has loaded. */
+  const ribbon = new Image();
+  ribbon.addEventListener("load", () => byId("banner").classList.add("has-art"));
+  ribbon.src = "assets/images/ui/banner.png";
+
   elements.tree.append(...dayButtons);
   wireDialog(elements.card, ["card-close", "card-continue"]);
   wireDialog(elements.guide, ["guide-close", "guide-continue"]);
