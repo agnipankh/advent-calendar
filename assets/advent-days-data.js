@@ -1,9 +1,11 @@
 /* Advent calendar content. One entry per day, 1–25. Edit freely:
-   title/story/tryThis are plain text; cardImage is optional. */
+   title/story/tryThis are plain text. cardImage is the painting shown at
+   the top of the card; without one the card shows the emoji instead. */
 const ADVENT_DAYS_DATA = {
   days: [
     {
       day: 1,
+      cardImage: "assets/images/cards/day-01.jpg",
       title: "The First Door",
       emoji: "🚪",
       place: "Germany",
@@ -12,6 +14,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 2,
+      cardImage: "assets/images/cards/day-02.jpg",
       title: "Pop Goes the Cracker",
       emoji: "🎉",
       place: "England",
@@ -20,6 +23,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 3,
+      cardImage: "assets/images/cards/day-03.jpg",
       title: "Bringing the Tree Indoors",
       emoji: "🎄",
       place: "Germany",
@@ -28,6 +32,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 4,
+      cardImage: "assets/images/cards/day-04.jpg",
       title: "The Christmas Eve Flower",
       emoji: "🌺",
       place: "Mexico",
@@ -36,6 +41,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 5,
+      cardImage: "assets/images/cards/day-05.jpg",
       title: "Shoes by the Fireplace",
       emoji: "👞",
       place: "Netherlands",
@@ -44,6 +50,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 6,
+      cardImage: "assets/images/cards/day-06.jpg",
       title: "Saint Nicholas Day",
       emoji: "🎅",
       place: "Belgium",
@@ -52,6 +59,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 7,
+      cardImage: "assets/images/cards/day-07.jpg",
       title: "The Night of Little Candles",
       emoji: "🏮",
       place: "Colombia",
@@ -60,6 +68,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 8,
+      cardImage: "assets/images/cards/day-08.jpg",
       title: "The Yule Log",
       emoji: "🔥",
       place: "France and Britain",
@@ -68,6 +77,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 9,
+      cardImage: "assets/images/cards/day-09.jpg",
       title: "Strawberry Christmas Cake",
       emoji: "🍰",
       place: "Japan",
@@ -76,6 +86,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 10,
+      cardImage: "assets/images/cards/day-10.jpg",
       title: "La Befana and Her Broom",
       emoji: "🧹",
       place: "Italy",
@@ -84,6 +95,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 11,
+      cardImage: "assets/images/cards/day-11.jpg",
       title: "A Warm Christmas Sauna",
       emoji: "🧖",
       place: "Finland",
@@ -92,6 +104,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 12,
+      cardImage: "assets/images/cards/day-12.jpg",
       title: "Yule Lads and Christmas Books",
       emoji: "🧦",
       place: "Iceland",
@@ -100,6 +113,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 13,
+      cardImage: "assets/images/cards/day-13.jpg",
       title: "Saint Lucia's Crown of Light",
       emoji: "👑",
       place: "Sweden",
@@ -108,6 +122,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 14,
+      cardImage: "assets/images/cards/day-14.jpg",
       title: "Genna and the Ganna Game",
       emoji: "🏑",
       place: "Ethiopia",
@@ -116,6 +131,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 15,
+      cardImage: "assets/images/cards/day-15.jpg",
       title: "Christmas in the Summer Sun",
       emoji: "🌞",
       place: "Australia",
@@ -124,6 +140,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 16,
+      cardImage: "assets/images/cards/day-16.jpg",
       title: "Nine Nights of Las Posadas",
       emoji: "🏠",
       place: "Mexico",
@@ -132,6 +149,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 17,
+      cardImage: "assets/images/cards/day-17.jpg",
       title: "Parol Star Lanterns",
       emoji: "⭐",
       place: "Philippines",
@@ -140,6 +158,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 18,
+      cardImage: "assets/images/cards/day-18.jpg",
       title: "Skating to Early Church",
       emoji: "⛪",
       place: "Venezuela",
@@ -148,6 +167,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 19,
+      cardImage: "assets/images/cards/day-19.jpg",
       title: "The Spider Web Tree",
       emoji: "✨",
       place: "Ukraine",
@@ -156,6 +176,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 20,
+      cardImage: "assets/images/cards/day-20.jpg",
       title: "Stars and Mango Trees",
       emoji: "🌴",
       place: "India",
@@ -164,6 +185,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 21,
+      cardImage: "assets/images/cards/day-21.jpg",
       title: "The Longest Night",
       emoji: "🌅",
       place: "Around the world",
@@ -172,6 +194,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 22,
+      cardImage: "assets/images/cards/day-22.jpg",
       title: "The First Star Supper",
       emoji: "🥟",
       place: "Poland",
@@ -180,6 +203,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 23,
+      cardImage: "assets/images/cards/day-23.jpg",
       title: "Night of the Radishes",
       emoji: "🥕",
       place: "Mexico",
@@ -188,6 +212,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 24,
+      cardImage: "assets/images/cards/day-24.jpg",
       title: "Christmas Eve Around the World",
       emoji: "🎁",
       place: "Around the world",
@@ -196,6 +221,7 @@ const ADVENT_DAYS_DATA = {
     },
     {
       day: 25,
+      cardImage: "assets/images/cards/day-25.jpg",
       title: "Merry Christmas!",
       emoji: "🔔",
       place: "Around the world",

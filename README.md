@@ -56,7 +56,9 @@ Each entry in `assets/advent-days-data.js` has these fields:
 | `place` | Country or region. |
 | `story` | 35 to 65 words. |
 | `tryThis` | One activity, 8 to 22 words. |
-| `cardImage` | Optional. Path to a picture that replaces the emoji header. |
+| `cardImage` | Path to the painting at the top of the card. Without one, or if it fails to load, the card shows the emoji. |
+
+The card paintings were generated from the prompts in `docs/card-art-prompts.md`. The full-size originals are large and are not kept in git; `tools/prepare_cards.py` makes the web-sized copies in `assets/images/cards/`.
 
 Run `npm test` after editing. The content test checks every entry against these limits.
 

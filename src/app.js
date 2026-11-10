@@ -64,6 +64,7 @@
     card: byId("card"),
     cardHero: byId("card-hero"),
     cardEmoji: byId("card-emoji"),
+    cardImage: byId("card-image"),
     cardKicker: byId("card-kicker"),
     cardTitle: byId("card-title"),
     cardPlace: byId("card-place"),
@@ -281,9 +282,9 @@
     const entry = content.days.find((candidate) => candidate.day === day);
     if (!entry) return;
     app.lastOpener = opener;
-    elements.cardHero.dataset.tone = toneFor(day);
-    elements.cardHero.classList.toggle("has-image", Boolean(entry.cardImage));
-    elements.cardHero.style.backgroundImage = entry.cardImage ? `url("${encodeURI(entry.cardImage)}")` : "";
+    elements.cardHero.classList.remove("has-image");
+    elements.cardImage.removeAttribute("src");
+    if (entry.cardImage) elements.cardImage.src = entry.cardImage;
     elements.cardEmoji.textContent = entry.emoji;
     elements.cardKicker.textContent = core.cardKicker(day);
     elements.cardTitle.textContent = entry.title;
@@ -339,6 +340,9 @@
     app.opened = seasonChanged ? loadOpened(next) : app.opened;
     render();
   };
+
+  elements.cardImage.addEventListener("load", () => elements.cardHero.classList.add("has-image"));
+  elements.cardImage.addEventListener("error", () => elements.cardHero.classList.remove("has-image"));
 
   elements.tree.append(...dayButtons);
   wireDialog(elements.card, ["card-close", "card-continue"]);

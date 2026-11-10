@@ -4,7 +4,11 @@ const assert = require("node:assert/strict");
 const core = require("../src/calendar-core.js");
 const content = require("../assets/advent-days-data.js");
 
+const fs = require("node:fs");
+const path = require("node:path");
+
 const words = (text) => text.trim().split(/\s+/).length;
+const inRepository = (file) => path.join(__dirname, "..", file);
 
 describe("calendar content", () => {
   test("has one entry for every day, in order", () => {
@@ -23,6 +27,13 @@ describe("calendar content", () => {
       assert.ok(words(entry.tryThis) >= 8 && words(entry.tryThis) <= 22, `activity has ${words(entry.tryThis)} words`);
       assert.doesNotMatch(entry.story + entry.tryThis, /[<>\n]/);
     });
+  });
+
+  test("every card painting that a day names is present", () => {
+    const missing = content.days
+      .filter((entry) => entry.cardImage && !fs.existsSync(inRepository(entry.cardImage)))
+      .map((entry) => entry.cardImage);
+    assert.deepEqual(missing, []);
   });
 
   test("no emoji is used more than twice", () => {

@@ -1,2 +1,4 @@
 node_modules/
 .DS_Store
+# Full-size card paintings are large; the web-sized copies in assets/ are tracked.
+docs/art-source/cards/
