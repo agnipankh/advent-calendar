@@ -30,7 +30,8 @@ A gold notice at the top shows when a preview is active. Days opened during a pr
 |---|---|
 | `src/calendar-core.js` | All rules as pure functions: season year, unlocking, countdowns, saved progress, ornament layout, moon phase, messages. Tested in `tests/`. |
 | `src/app.js` | Reads the clock and storage, renders the ornaments and cards, handles input. Holds no rules. |
-| `src/scene.js` | Paints the night scene on a canvas: sky, moon, hills, village, tree, lights, snow. |
+| `src/scene.js` | Draws the background painting, then the moon, tree lights and snowfall over it. If the painting fails to load it draws a simpler scene in code. |
+| `assets/images/background.jpg` | The oil-style background painting. `docs/background-art-prompt.md` holds the prompt that generated it and `docs/art-source/` the full-size original. |
 | `assets/advent-days-data.js` | The 25 story cards. |
 | `openspec/` | The requirements this site was built against. |
 
@@ -38,7 +39,8 @@ A gold notice at the top shows when a preview is active. Days opened during a pr
 - **Season year.** The calendar needs no yearly edit. From 1 November it shows the coming December, locked. From January to October it shows last December, fully open. To change the reset month, edit `SEASON_RESET_MONTH` in `src/calendar-core.js`.
 - **Saved progress.** Opened days are stored in the browser's `localStorage` under `advent-calendar:<year>:opened`. Progress is per device and per address, so `file://` and `http://localhost` keep separate progress.
 - **Moon.** The moon shows the real phase for the date. In 2026 it is new on 9 December and full on 24 December.
-- **Scene.** Each opened day lights more bulbs on the tree and more windows in the village.
+- **Scene.** Each opened day lights more bulbs on the tree and brightens the star.
+- **Layout.** Ornament positions are fitted to the tree in the painting. If you replace the painting, adjust `TREE` in `src/calendar-core.js` to match the new tree.
 
 The date lock runs in the browser only. Anyone can bypass it by changing the device clock or adding `?preview=all`.
 

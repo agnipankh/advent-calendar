@@ -7,7 +7,8 @@
   const content = root.ADVENT_DAYS_DATA;
 
   const LAYOUT_SEED = 2512;
-  const TONES = ["ruby", "gold", "pearl", "sapphire"];
+  const TONES = ["red", "green", "cream"];
+  const ART_PATH = "assets/images/ornaments";
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const SOUND_KEY = "advent-calendar:sound";
   const OPEN_DELAY_MS = 450;
@@ -74,7 +75,8 @@
     canvas: byId("scene"),
     frontCanvas: byId("snow-front"),
     tree: core.TREE,
-    reducedMotion
+    reducedMotion,
+    backgroundSrc: "assets/images/background.jpg"
   });
 
   /* ---------- Sound: two small synthesised tones, no audio files ---------- */
@@ -116,6 +118,30 @@
 
   const isToday = (day) => app.clock.today.month === 12 && app.clock.today.day === day;
 
+  /* The painted sprite replaces the CSS-drawn ornament once it has loaded.
+     If it never loads, the CSS ornament stays. */
+  const createArt = (button) => {
+    const art = document.createElement("img");
+    art.className = "bauble-art";
+    art.alt = "";
+    art.draggable = false;
+    art.addEventListener("load", () => button.classList.add("has-art"));
+    art.addEventListener("error", () => button.classList.remove("has-art"));
+    return art;
+  };
+
+  /* Unlit days are clear glass; lit days take their colour. */
+  const artFor = ({ day, kind, status }) => {
+    if (kind === "star") return status === "locked" ? "star-glass" : "star-gold";
+    return status === "locked" ? "glass" : toneFor(day);
+  };
+
+  const showArt = (button, name) => {
+    if (button.dataset.art === name) return;
+    button.dataset.art = name;
+    button.querySelector(".bauble-art").src = `${ART_PATH}/${name}.png`;
+  };
+
   const createDayButton = (slot) => {
     const button = document.createElement("button");
     const bauble = document.createElement("span");
@@ -129,6 +155,7 @@
     button.style.setProperty("--x", slot.x);
     button.style.setProperty("--y", slot.y);
     bauble.className = "bauble";
+    bauble.append(createArt(button));
     number.className = "day-number";
     number.textContent = String(slot.day);
     badge.className = "day-badge";
@@ -151,6 +178,7 @@
       const day = Number(button.dataset.day);
       const status = statusOf(day);
       button.dataset.status = status;
+      showArt(button, artFor({ day, kind: button.dataset.kind, status }));
       button.dataset.today = String(isToday(day));
       button.setAttribute("aria-disabled", String(status === "locked"));
       button.setAttribute("aria-label", core.dayLabel({ day, status, today: app.clock.today }));

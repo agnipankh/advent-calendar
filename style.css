@@ -1,12 +1,14 @@
 :root {
-  --night: #070b24;
-  --night-soft: #141d4a;
-  --gold: #f2c96b;
-  --gold-deep: #b9862a;
-  --cream: #fff4dc;
-  --pine: #0f2f23;
-  --pine-deep: #091d16;
-  --berry: #c2203b;
+  --night: #040c12;
+  --night-soft: #0d2733;
+  --gold: #f0c160;
+  --gold-deep: #b07d22;
+  --cream: #fbf0d9;
+  --pine: #123324;
+  --pine-deep: #091d15;
+  --red: #b3121c;
+  --red-deep: #7c0a12;
+  --font-script: "Berkshire Swash", "Snell Roundhand", "Brush Script MT", cursive;
   --font-display: "Cinzel", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-body: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Never narrower than 320px (or the viewport), so ornament targets stay
@@ -47,7 +49,8 @@ body {
   container-type: size;
   overflow: hidden;
   border-radius: clamp(0px, calc((100vw - var(--stage-width)) * 99), 14px);
-  box-shadow: 0 0 0 1px rgba(242, 201, 107, 0.35), 0 20px 80px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 20px 80px rgba(0, 0, 0, 0.7);
+  background: #0b2530;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -55,6 +58,17 @@ body {
 
 .snow-front {
   pointer-events: none;
+}
+
+/* Gilt picture frame around the painting */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 0.7cqw #8a5f14, inset 0 0 0 1.1cqw #f3d27c, inset 0 0 0 1.5cqw #a8781f,
+    inset 0 0 0 1.7cqw rgba(60, 30, 0, 0.7), inset 0 0 9cqw rgba(0, 0, 0, 0.45);
 }
 
 .scene {
@@ -70,18 +84,18 @@ body {
 .banner {
   position: absolute;
   left: 50%;
-  top: 4.2%;
-  width: 84%;
+  top: 4.4%;
+  width: 80%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 2.6cqw 1.5cqw;
+  padding: 1.9cqw 1.5cqw 2.3cqw;
   white-space: nowrap;
   text-align: center;
-  background: linear-gradient(180deg, #d62f47, #a3142c 60%, #8a1024);
+  background: linear-gradient(180deg, #d22630, var(--red) 55%, var(--red-deep));
   border: 0.35cqw solid var(--gold);
   border-radius: 1.2cqw;
-  box-shadow: 0 1.2cqw 3cqw rgba(0, 0, 0, 0.45), inset 0 0 0 0.5cqw rgba(138, 16, 36, 0.9),
-    inset 0 0 0 0.7cqw rgba(242, 201, 107, 0.55);
+  box-shadow: 0 1.2cqw 3cqw rgba(0, 0, 0, 0.5), inset 0 0 0 0.5cqw rgba(124, 10, 18, 0.9),
+    inset 0 0 0 0.7cqw rgba(240, 193, 96, 0.55);
 }
 
 .banner::before,
@@ -91,7 +105,7 @@ body {
   top: 22%;
   width: 6cqw;
   height: 100%;
-  background: #7a0d20;
+  background: #690810;
   border: 0.35cqw solid var(--gold-deep);
   z-index: -1;
 }
@@ -108,65 +122,49 @@ body {
 
 .banner-text {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 4.7cqw;
-  letter-spacing: 0.03em;
-  line-height: 1.1;
+  font-family: var(--font-script);
+  font-weight: 400;
+  font-size: 6.4cqw;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
   color: var(--cream);
-  text-shadow: 0 0.2cqw 0 rgba(90, 8, 22, 0.9), 0 0 2cqw rgba(255, 220, 150, 0.35);
+  text-shadow: 0 0.25cqw 0 rgba(80, 4, 10, 0.9), 0 0 2cqw rgba(255, 220, 150, 0.3);
 }
 
 /* ---------- Countdown plaque ---------- */
 
 .plaque {
   position: absolute;
-  left: 50%;
-  top: 13%;
-  transform: translateX(-50%);
+  right: 5.5%;
+  top: 14.2%;
+  transform: rotate(3deg);
   margin: 0;
-  padding: 1.1cqw 4.5cqw 1.3cqw;
+  padding: 0.5cqw 3cqw 0.9cqw;
   display: grid;
   justify-items: center;
   gap: 0.2cqw;
   white-space: nowrap;
-  background: linear-gradient(180deg, rgba(15, 47, 35, 0.92), rgba(9, 29, 22, 0.94));
-  border: 0.3cqw solid rgba(242, 201, 107, 0.8);
+  background: linear-gradient(180deg, #fff7e6, #f1dfbc);
+  border: 0.35cqw solid var(--gold-deep);
   border-radius: 2cqw;
-  box-shadow: 0 1cqw 3cqw rgba(0, 0, 0, 0.5);
+  box-shadow: 0 1cqw 3cqw rgba(0, 0, 0, 0.5), inset 0 0 0 0.3cqw rgba(255, 255, 255, 0.7);
 }
-
-.plaque::before,
-.plaque::after {
-  content: "";
-  position: absolute;
-  bottom: 100%;
-  width: 0.35cqw;
-  height: 2.2cqw;
-  background: linear-gradient(180deg, var(--gold-deep), var(--gold));
-}
-
-.plaque::before { left: 16%; }
-.plaque::after { right: 16%; }
 
 .plaque-headline {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 5cqw;
-  line-height: 1.15;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--gold);
-  text-shadow: 0 0 2.5cqw rgba(242, 201, 107, 0.45);
+  font-family: var(--font-script);
+  font-weight: 400;
+  font-size: 5.2cqw;
+  line-height: 1.1;
+  color: var(--red);
 }
 
 .plaque-detail {
-  font-size: 2.5cqw;
+  font-size: 2cqw;
   line-height: 1.3;
-  font-weight: 300;
-  letter-spacing: 0.12em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 244, 220, 0.82);
+  color: #1d4a33;
 }
 
 /* ---------- Ornaments ---------- */
@@ -177,9 +175,9 @@ body {
 }
 
 .day {
-  --tone: #a80f2b;
-  --tone-light: #ff7386;
-  --ink: #fffaf0;
+  --tone: #a50d16;
+  --tone-light: #ff6a5e;
+  --ink: #fff8ea;
   position: absolute;
   left: calc(var(--x) * 100%);
   top: calc(var(--y) * 100%);
@@ -198,9 +196,8 @@ body {
   border-radius: 50%;
 }
 
-.day[data-tone="gold"] { --tone: #b97a0c; --tone-light: #ffe394; }
-.day[data-tone="pearl"] { --tone: #cfc4ae; --tone-light: #ffffff; --ink: #5a3410; }
-.day[data-tone="sapphire"] { --tone: #1d4f9c; --tone-light: #8fc4ff; }
+.day[data-tone="green"] { --tone: #0f7a45; --tone-light: #74e3a2; }
+.day[data-tone="cream"] { --tone: #d8c7a3; --tone-light: #fffdf6; --ink: #8a0f17; }
 
 .day:focus-visible {
   outline: 0.6cqw solid #ffffff;
@@ -209,8 +206,8 @@ body {
 
 .bauble {
   position: relative;
-  width: 86%;
-  height: 86%;
+  width: 74%;
+  height: 74%;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -247,15 +244,16 @@ body {
 }
 
 .day-number {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 5cqw;
+  /* Brush-script numerals in paint colours, as if lettered onto the glass. */
+  font-family: var(--font-script);
+  font-weight: 400;
+  font-size: 5.3cqw;
   line-height: 1;
   color: var(--ink);
-  text-shadow: 0 0.2cqw 0.5cqw rgba(0, 0, 0, 0.6);
+  text-shadow: 0 0.15cqw 0.2cqw rgba(30, 14, 0, 0.75), 0 0 0.8cqw rgba(0, 0, 0, 0.35);
 }
 
-.day[data-tone="pearl"]:not([data-status="locked"]) .day-number {
+.day[data-tone="cream"]:not([data-status="locked"]) .day-number {
   text-shadow: 0 0.1cqw 0 rgba(255, 255, 255, 0.6);
 }
 
@@ -272,6 +270,71 @@ body {
   line-height: 1;
 }
 
+/* ---------- Painted ornaments (when the sprites load) ---------- */
+
+.bauble-art {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  display: none;
+  pointer-events: none;
+  transition: filter 0.4s ease, opacity 0.4s ease;
+}
+
+.day.has-art .bauble-art {
+  display: block;
+}
+
+.day.has-art .bauble,
+.day.has-art[data-status] .bauble {
+  background: none;
+  box-shadow: none;
+  filter: none;
+}
+
+.day.has-art .bauble::before,
+.day.has-art .bauble::after {
+  display: none;
+}
+
+.day.has-art .day-number,
+.day.has-art .day-badge {
+  z-index: 1;
+}
+
+.day.has-art .bauble-art {
+  filter: drop-shadow(0 0.7cqw 1cqw rgba(0, 0, 0, 0.55));
+}
+
+.day.has-art[data-status="locked"] .bauble-art {
+  filter: drop-shadow(0 0.5cqw 0.8cqw rgba(0, 0, 0, 0.45));
+}
+
+.day.has-art[data-status="available"] .bauble-art {
+  filter: drop-shadow(0 0 0.5cqw rgba(255, 244, 214, 0.9)) drop-shadow(0 0.7cqw 1cqw rgba(0, 0, 0, 0.55));
+}
+
+.day.has-art[data-status="opened"] .bauble-art {
+  filter: brightness(1.12) drop-shadow(0 0 0.4cqw #ffe7a3) drop-shadow(0 0 2cqw rgba(255, 214, 120, 0.85));
+}
+
+.day.has-art[data-kind="star"] .bauble-art {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-52%);
+}
+
+.day.has-art[data-kind="star"] .day-number {
+  top: 6%;
+}
+
+.day.has-art[data-kind="star"]:not([data-status="locked"]) .day-number {
+  color: #8a0f17;
+  text-shadow: 0 0.1cqw 0 rgba(255, 244, 200, 0.7);
+}
+
 /* Locked: frosted, dashed ring, padlock badge. */
 .day[data-status="locked"] {
   cursor: default;
@@ -279,16 +342,15 @@ body {
 
 .day[data-status="locked"] .bauble {
   background:
-    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.55) 0 5%, transparent 20%),
-    radial-gradient(circle at 40% 35%, rgba(214, 228, 255, 0.5), rgba(96, 120, 176, 0.42) 60%, rgba(30, 44, 92, 0.6) 120%);
-  box-shadow: inset 0 0 0 0.25cqw rgba(255, 255, 255, 0.5), inset 0 -0.8cqw 1.4cqw rgba(8, 14, 40, 0.35),
-    0 0.6cqw 1.4cqw rgba(0, 0, 0, 0.35);
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.6) 0 5%, transparent 20%),
+    radial-gradient(circle at 40% 35%, rgba(255, 246, 224, 0.42), rgba(160, 150, 120, 0.3) 60%, rgba(20, 30, 22, 0.55) 120%);
+  box-shadow: inset 0 0 0 0.25cqw rgba(255, 244, 214, 0.6), inset 0 -0.8cqw 1.4cqw rgba(6, 20, 12, 0.4),
+    0 0.6cqw 1.4cqw rgba(0, 0, 0, 0.4);
 }
 
 .day[data-status="locked"] .day-number {
-  font-weight: 400;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 0.2cqw 0.6cqw rgba(8, 14, 40, 0.9);
+  color: #fff6de;
+  text-shadow: 0 0.15cqw 0.2cqw rgba(30, 14, 0, 0.9), 0 0 0.9cqw rgba(4, 16, 10, 0.9);
 }
 
 /* Available: full colour, steady rim. */
@@ -310,10 +372,10 @@ body {
 
 .day[data-status="opened"] .day-badge {
   display: grid;
-  right: -4%;
-  top: -2%;
+  right: -14%;
+  top: -6%;
   bottom: auto;
-  font-size: 4.2cqw;
+  font-size: 3cqw;
   color: #fff3bf;
   text-shadow: 0 0 1.2cqw #ffd45e, 0 0 0.4cqw #ffffff;
   animation: glint 2.6s ease-in-out infinite;
@@ -349,8 +411,8 @@ body {
 
 /* The star for Christmas Day */
 .day[data-kind="star"] {
-  width: 17cqw;
-  height: 17cqw;
+  width: 16cqw;
+  height: 16cqw;
 }
 
 .day[data-kind="star"] .bauble {
@@ -382,18 +444,13 @@ body {
 .day[data-kind="star"] .day-number {
   position: relative;
   top: 3%;
-  font-size: 4.4cqw;
+  font-size: 4.6cqw;
   color: #5b3400;
   text-shadow: 0 0.1cqw 0 rgba(255, 255, 255, 0.5);
 }
 
 .day[data-kind="star"][data-status="locked"] .bauble {
-  filter: saturate(0.2) brightness(0.6) drop-shadow(0 0.6cqw 1.2cqw rgba(0, 0, 0, 0.55));
-}
-
-.day[data-kind="star"][data-status="locked"] .day-number {
-  color: rgba(255, 255, 255, 0.85);
-  text-shadow: 0 0.2cqw 0.4cqw rgba(0, 0, 0, 0.8);
+  filter: saturate(0.55) brightness(0.72) drop-shadow(0 0.6cqw 1.2cqw rgba(0, 0, 0, 0.55));
 }
 
 .day[data-kind="star"][data-status="available"] .bauble {
@@ -443,16 +500,20 @@ body {
 
 .toast {
   position: absolute;
-  left: 2.5%;
-  bottom: 1.6%;
-  max-width: 66%;
+  left: 50%;
+  top: 12.6%;
+  width: max-content;
+  max-width: 84%;
   margin: 0;
-  padding: 1.6cqw 3.4cqw;
-  transform: translateY(140%);
+  padding: 1.4cqw 3.6cqw;
+  transform: translate(-50%, -60%);
   opacity: 0;
+  z-index: 3;
+  text-align: center;
+  color: #4a1206;
   font-size: max(3.1cqw, 13px);
-  background: rgba(9, 29, 22, 0.96);
-  border: 0.3cqw solid var(--gold);
+  background: linear-gradient(180deg, #fff7e6, #f1dfbc);
+  border: 0.3cqw solid var(--gold-deep);
   border-radius: 3.5cqw;
   box-shadow: 0 1cqw 3cqw rgba(0, 0, 0, 0.55);
   transition: transform 0.3s ease, opacity 0.3s ease;
@@ -460,17 +521,17 @@ body {
 }
 
 .toast.is-visible {
-  transform: none;
+  transform: translate(-50%, 0);
   opacity: 1;
 }
 
 .preview-notice {
   position: absolute;
   left: 50%;
-  top: 0.6%;
+  top: 1.9%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 0.5cqw 2.4cqw;
+  padding: 0.2cqw 2.4cqw;
   white-space: nowrap;
   font-size: max(2.3cqw, 11px);
   color: #1d1300;
@@ -487,8 +548,8 @@ body {
 
 .utilities {
   position: absolute;
-  right: 2.5%;
-  bottom: 1.6%;
+  right: 3.4%;
+  bottom: 2.6%;
   display: flex;
   gap: 1.2cqw;
 }
@@ -500,9 +561,10 @@ body {
   place-items: center;
   padding: 0;
   border-radius: 50%;
-  border: 0.3cqw solid rgba(242, 201, 107, 0.75);
-  background: rgba(9, 29, 22, 0.82);
-  color: var(--gold);
+  border: 0.3cqw solid var(--gold);
+  background: linear-gradient(180deg, #c81f29, var(--red-deep));
+  color: var(--cream);
+  box-shadow: 0 0.6cqw 1.6cqw rgba(0, 0, 0, 0.5);
   font-family: var(--font-display);
   font-weight: 700;
   font-size: max(4cqw, 18px);
@@ -516,7 +578,7 @@ body {
 }
 
 .utility-button:hover {
-  background: rgba(20, 60, 44, 0.95);
+  filter: brightness(1.15);
 }
 
 .utility-button:focus-visible,
@@ -578,8 +640,8 @@ body {
 }
 
 .card-hero {
-  --tone: #a80f2b;
-  --tone-light: #ff7386;
+  --tone: #a50d16;
+  --tone-light: #ff8a6a;
   position: relative;
   min-height: 11.5rem;
   display: flex;
@@ -594,14 +656,13 @@ body {
     radial-gradient(circle at 90% 14%, rgba(255, 255, 255, 0.85) 0 1.5px, transparent 2.5px),
     radial-gradient(circle at 46% 86%, rgba(255, 255, 255, 0.55) 0 1px, transparent 2px),
     radial-gradient(ellipse at 75% 20%, var(--tone-light), transparent 60%),
-    linear-gradient(160deg, var(--tone), #0a1030 85%);
+    linear-gradient(160deg, var(--tone), #07201a 88%);
   background-size: cover;
   background-position: center;
 }
 
-.card-hero[data-tone="gold"] { --tone: #b97a0c; --tone-light: #ffe394; }
-.card-hero[data-tone="pearl"] { --tone: #6f7fa8; --tone-light: #f3f0e6; }
-.card-hero[data-tone="sapphire"] { --tone: #1d4f9c; --tone-light: #8fc4ff; }
+.card-hero[data-tone="green"] { --tone: #0f6a3d; --tone-light: #8fe0ad; }
+.card-hero[data-tone="cream"] { --tone: #b0730a; --tone-light: #fff1cf; }
 
 .card-hero::after {
   content: "";

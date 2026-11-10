@@ -2,21 +2,19 @@
    so the page needs no image files. Coordinates are fractions of the 2:3 stage.
 
    Depth order, back to front:
-     main canvas  : sky, stars, moon, mountains, forest, village, ground,
-                    far snowfall, star glow, the (opaque) tree, snow resting
-                    on its branches, fairy lights
+     main canvas  : the background painting if one loads, otherwise a
+                    code-drawn sky, moon, hills, village and tree; then far
+                    snowfall, star glow and fairy lights
      DOM          : ornaments
-     front canvas : near snowfall, which lands on the branches and builds up */
+     front canvas : near snowfall */
 (function (root) {
   "use strict";
 
   const core = root.AdventCore;
   const TAU = Math.PI * 2;
   const MAX_PIXEL_RATIO = 2;
-  const MAX_FRAME_SECONDS = 0.05;
   const BULB_COLOURS = ["#ffe6b0", "#ffe6b0", "#ffd27a", "#ff9a9a", "#b9dcff"];
   const MOON = { x: 0.118, y: 0.17, radius: 0.047, thinnestCrescent: 0.07 };
-  const SNOW = { startDepth: 0.006, maxDepth: 0.021, gain: 0.0013, landChance: 0.4, stillDepth: 0.014 };
   const HOUSES = [
     { x: 0.075, y: 0.672, size: 0.085, windows: 2, chimney: true },
     { x: 0.2, y: 0.66, size: 0.06, windows: 1, chimney: false },
@@ -43,19 +41,6 @@
         scallops: 5 + index
       };
     });
-
-  /* The drooping branch tips along a tier's lower edge. Snow rests on these. */
-  const ledgesOf = (tier) => {
-    const left = 0.5 - tier.halfWidth;
-    const step = (2 * tier.halfWidth) / tier.scallops;
-    const height = tier.bottom - tier.top;
-    return times(tier.scallops).map((i) => ({
-      x0: left + step * i,
-      x1: left + step * (i + 1),
-      y: tier.bottom - height * 0.03,
-      droop: height * 0.19
-    }));
-  };
 
   const buildBulbs = (tree, tiers) => {
     const random = core.seededRandom(1224);
@@ -89,51 +74,49 @@
     }));
   };
 
-  const buildFarFlakes = (count) => {
-    const random = core.seededRandom(404);
+  const buildFlakes = ({ count, seed, radius, fall, sway, alpha }) => {
+    const random = core.seededRandom(seed);
+    const between = ([low, high]) => low + random() * (high - low);
     return times(count).map(() => ({
       x: random(),
       y: random(),
-      radius: 0.0014 + random() * 0.002,
-      fall: 0.014 + random() * 0.02,
-      sway: 0.004 + random() * 0.01,
+      radius: between(radius),
+      fall: between(fall),
+      sway: between(sway),
       phase: random() * TAU,
-      alpha: 0.3 + random() * 0.35
+      alpha: between(alpha)
     }));
   };
 
-  const newNearFlake = (random, y) => ({
-    x: random(),
-    y,
-    radius: 0.0032 + random() * 0.0042,
-    fall: 0.045 + random() * 0.06,
-    sway: 0.008 + random() * 0.016,
-    phase: random() * TAU,
-    alpha: 0.75 + random() * 0.25
-  });
+  const FAR_SNOW = { seed: 404, radius: [0.0014, 0.0034], fall: [0.014, 0.034], sway: [0.004, 0.014], alpha: [0.3, 0.65] };
+  const NEAR_SNOW = { seed: 909, radius: [0.0032, 0.0074], fall: [0.045, 0.105], sway: [0.008, 0.024], alpha: [0.75, 1] };
 
-  const create = ({ canvas, frontCanvas, tree, reducedMotion }) => {
+  const loadImage = (src, onLoad) => {
+    if (!src) return;
+    const image = new Image();
+    image.onload = () => onLoad(image);
+    image.src = src;
+  };
+
+  const create = ({ canvas, frontCanvas, tree, reducedMotion, backgroundSrc }) => {
     const ctx = canvas.getContext("2d");
     const front = frontCanvas.getContext("2d");
     const backLayer = document.createElement("canvas");
     const treeLayer = document.createElement("canvas");
     const tiers = tierGeometry(tree);
-    const ledges = tiers.map(ledgesOf);
     const bulbs = buildBulbs(tree, tiers);
     const stars = buildStars();
-    const farFlakes = buildFarFlakes(reducedMotion ? 40 : 80);
-    const seedRandom = core.seededRandom(909);
-    /* Simulation state: the only data in this file that changes over time. */
-    const snow = {
-      near: times(reducedMotion ? 24 : 55).map(() => newNearFlake(seedRandom, seedRandom())),
-      depth: ledges.map((row) => row.map(() => (reducedMotion ? SNOW.stillDepth : SNOW.startDepth)))
-    };
+    const farFlakes = buildFlakes({ ...FAR_SNOW, count: reducedMotion ? 40 : 80 });
+    const nearFlakes = buildFlakes({ ...NEAR_SNOW, count: reducedMotion ? 24 : 55 });
+    /* Set once the painting has loaded. Until then, and if it never loads,
+       the code-drawn scene is shown. */
+    const art = { image: null };
     const view = {
       width: 0,
       height: 0,
       state: { progress: 0, moon: { phase: 0, illumination: 0, waxing: true }, starLit: false }
     };
-    const loop = { frame: 0, running: false, last: 0 };
+    const loop = { frame: 0, running: false };
 
     const px = (fraction) => fraction * view.width;
     const py = (fraction) => fraction * view.height;
@@ -278,8 +261,20 @@
       }, litTotal);
     };
 
+    const paintPainting = (c) => {
+      const scale = Math.max(view.width / art.image.width, view.height / art.image.height);
+      const width = art.image.width * scale;
+      const height = art.image.height * scale;
+      c.drawImage(art.image, (view.width - width) / 2, (view.height - height) / 2, width, height);
+    };
+
     const paintBackLayer = () => {
       const c = backLayer.getContext("2d");
+      if (art.image) {
+        paintPainting(c);
+        paintMoon(c);
+        return;
+      }
       paintSky(c);
       paintMoon(c);
       paintHill(c, { base: 0.63, rise: 0.11, colours: ["#232c66", "#1b2253"], seed: 21, points: 5 });
@@ -371,6 +366,7 @@
     const paintTreeLayer = () => {
       const c = treeLayer.getContext("2d");
       c.clearRect(0, 0, view.width, view.height);
+      if (art.image) return;
       const lowest = tiers[tiers.length - 1];
 
       const shadow = c.createRadialGradient(px(0.5), py(0.972), 0, px(0.5), py(0.972), px(0.5));
@@ -429,23 +425,6 @@
       });
     };
 
-    const paintFarSnow = (c, time) => {
-      c.fillStyle = "#dfe8ff";
-      farFlakes.forEach((flake) => {
-        c.globalAlpha = flake.alpha;
-        c.beginPath();
-        c.arc(
-          px(flake.x + Math.sin(time * 0.6 + flake.phase) * flake.sway),
-          py((flake.y + time * flake.fall) % 1),
-          px(flake.radius),
-          0,
-          TAU
-        );
-        c.fill();
-      });
-      c.globalAlpha = 1;
-    };
-
     const paintStarGlow = (c, time) => {
       const { progress, starLit } = view.state;
       const cx = px(tree.star.x);
@@ -475,30 +454,6 @@
       c.restore();
     };
 
-    const strokeLedge = (c, ledge, depth, lift, colour) => {
-      const thickness = py(depth);
-      const inset = (ledge.x1 - ledge.x0) * 0.13;
-      c.strokeStyle = colour;
-      c.lineWidth = thickness;
-      c.beginPath();
-      c.moveTo(px(ledge.x0 + inset), py(ledge.y) - thickness * lift);
-      c.quadraticCurveTo(
-        px((ledge.x0 + ledge.x1) / 2),
-        py(ledge.y + ledge.droop) - thickness * lift,
-        px(ledge.x1 - inset),
-        py(ledge.y) - thickness * lift
-      );
-      c.stroke();
-    };
-
-    const paintRestingSnow = (c) => {
-      c.lineCap = "round";
-      ledges.forEach((row, tierIndex) => {
-        row.forEach((ledge, i) => strokeLedge(c, ledge, snow.depth[tierIndex][i], 0.22, "#9fb3df"));
-        row.forEach((ledge, i) => strokeLedge(c, ledge, snow.depth[tierIndex][i], 0.5, "#f6f9ff"));
-      });
-    };
-
     const paintBulbs = (c, time) => {
       const litCount = Math.round(bulbs.length * view.state.progress);
       c.save();
@@ -521,62 +476,37 @@
       c.restore();
     };
 
-    const flakeX = (flake, time) => flake.x + Math.sin(time * 0.8 + flake.phase) * flake.sway;
-
-    const landingSpot = (x, fromY, toY) => {
-      const hits = ledges.flatMap((row, tierIndex) =>
-        row
-          .map((ledge, index) => ({ ledge, tierIndex, index }))
-          .filter(({ ledge }) => x >= ledge.x0 && x <= ledge.x1 && fromY < ledge.y && toY >= ledge.y)
-      );
-      return hits.find(({ tierIndex, index }) => snow.depth[tierIndex][index] < SNOW.maxDepth) || null;
-    };
-
-    const stepNearSnow = (time, seconds) => {
-      snow.near = snow.near.map((flake) => {
-        const nextY = flake.y + flake.fall * seconds;
-        const spot = landingSpot(flakeX(flake, time), flake.y, nextY);
-        if (spot && Math.random() < SNOW.landChance) {
-          snow.depth[spot.tierIndex][spot.index] = Math.min(
-            SNOW.maxDepth,
-            snow.depth[spot.tierIndex][spot.index] + SNOW.gain
-          );
-          return newNearFlake(Math.random, -0.03);
-        }
-        return nextY > 1.03 ? newNearFlake(Math.random, -0.03) : { ...flake, y: nextY };
+    const paintSnow = (c, flakes, time) => {
+      c.fillStyle = "#ffffff";
+      flakes.forEach((flake) => {
+        c.globalAlpha = flake.alpha;
+        c.beginPath();
+        c.arc(
+          px(flake.x + Math.sin(time * 0.7 + flake.phase) * flake.sway),
+          py((flake.y + time * flake.fall) % 1),
+          px(flake.radius),
+          0,
+          TAU
+        );
+        c.fill();
       });
-    };
-
-    const paintNearSnow = (time) => {
-      front.clearRect(0, 0, view.width, view.height);
-      front.fillStyle = "#ffffff";
-      snow.near.forEach((flake) => {
-        front.globalAlpha = flake.alpha;
-        front.beginPath();
-        front.arc(px(flakeX(flake, time)), py(flake.y), px(flake.radius), 0, TAU);
-        front.fill();
-      });
-      front.globalAlpha = 1;
+      c.globalAlpha = 1;
     };
 
     const paintFrame = (time) => {
       if (view.width === 0) return;
       ctx.drawImage(backLayer, 0, 0);
-      paintStars(ctx, time);
-      paintFarSnow(ctx, time);
+      if (!art.image) paintStars(ctx, time);
+      paintSnow(ctx, farFlakes, time);
       paintStarGlow(ctx, time);
       ctx.drawImage(treeLayer, 0, 0);
-      paintRestingSnow(ctx);
       paintBulbs(ctx, time);
-      paintNearSnow(time);
+      front.clearRect(0, 0, view.width, view.height);
+      paintSnow(front, nearFlakes, time);
     };
 
     const tick = (timestamp) => {
-      const time = timestamp / 1000;
-      const seconds = Math.min(MAX_FRAME_SECONDS, loop.last ? time - loop.last : 0);
-      loop.last = time;
-      stepNearSnow(time, seconds);
-      paintFrame(time);
+      paintFrame(timestamp / 1000);
       loop.frame = loop.running ? requestAnimationFrame(tick) : 0;
     };
 
@@ -587,7 +517,6 @@
       }
       if (loop.running) return;
       loop.running = true;
-      loop.last = 0;
       loop.frame = requestAnimationFrame(tick);
     };
 
@@ -619,6 +548,11 @@
       view.state = state;
       refresh();
     };
+
+    loadImage(backgroundSrc, (image) => {
+      art.image = image;
+      refresh();
+    });
 
     new ResizeObserver(resize).observe(canvas);
     document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));

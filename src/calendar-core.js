@@ -112,19 +112,20 @@
       .sort((a, b) => a.order - b.order)
       .map(({ item }) => item);
 
-  /* Fractions of the 2:3 stage. Shared with the scene painter so the
-     painted tree always sits under the ornaments. */
+  /* Fractions of the 2:3 stage, fitted to the tree in the background
+     painting (tip at 20% down, lowest boughs at 87%). The scene painter
+     reads the same values for its lights and its fallback tree. */
   const TREE = {
-    star: { x: 0.5, y: 0.292 },
+    star: { x: 0.5, y: 0.2 },
     rows: [
       { count: 2, halfWidth: 0.075 },
       { count: 3, halfWidth: 0.15 },
       { count: 4, halfWidth: 0.225 },
       { count: 5, halfWidth: 0.3 },
-      { count: 5, halfWidth: 0.34 },
-      { count: 5, halfWidth: 0.38 }
+      { count: 5, halfWidth: 0.35 },
+      { count: 5, halfWidth: 0.4 }
     ],
-    firstRowY: 0.39,
+    firstRowY: 0.318,
     rowGap: 0.099,
     jitterX: 0.005,
     jitterY: 0.003
