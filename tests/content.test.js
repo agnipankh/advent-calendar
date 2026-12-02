@@ -15,8 +15,8 @@ const longestSentence = (text) => Math.max(...sentences(text).map(words));
 const LONGEST_SENTENCE = 18;
 /* Activities with a flame, a blade, hot water or wheels need a grown-up. */
 const NEEDS_A_GROWN_UP = /\b(candles?|flames?|fire|match(es)?|carv\w*|cutting|knife|knives|oven|stove|bak(e|ing)|bath|shower|skat\w*|bike)\b/i;
-const BRITISH = /\b(\w*colou?r\w*|neighbour\w*|favourite\w*|cosy|pyjamas|grey|centre|theatre|practise\w*|sweet-maker|mum|whilst|St)\b/;
-const BRITISH_ONLY = (text) => (text.match(new RegExp(BRITISH, "g")) || []).filter((word) => !/^colors?$|^colorful$/.test(word));
+const BRITISH = /\b(colour\w*|neighbour\w*|favourite\w*|cosy|pyjamas|grey|centre|theatre|practise\w*|sweet-maker|mum|whilst|St(?= [A-Z]))\b/g;
+const BRITISH_ONLY = (text) => text.match(BRITISH) || [];
 const DAY_BEFORE_MONTH = /\b\d{1,2} (January|December)\b/;
 const inRepository = (file) => path.join(__dirname, "..", file);
 
@@ -40,7 +40,7 @@ describe("calendar content", () => {
   });
 
   content.days.forEach((entry) => {
-    const shown = `${entry.title} ${entry.place} ${entry.story} ${entry.tryThis}`;
+    const shown = `${entry.title} ${entry.place} ${entry.story} ${entry.tryThis} ${entry.imageAlt}`;
     test(`day ${entry.day} is easy for a young reader`, () => {
       assert.ok(longestSentence(entry.story) <= LONGEST_SENTENCE, `story sentence of ${longestSentence(entry.story)} words`);
       assert.ok(longestSentence(entry.tryThis) <= LONGEST_SENTENCE, `activity sentence of ${longestSentence(entry.tryThis)} words`);

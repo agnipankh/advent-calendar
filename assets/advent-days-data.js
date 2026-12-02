@@ -45,8 +45,8 @@ const ADVENT_DAYS_DATA = {
       title: "Bringing the Tree Indoors",
       emoji: "🎄",
       place: "Germany",
-      story: "Evergreen trees stay green all winter. Long ago, people saw them as a sign of hope. In Germany, families began to bring trees indoors. They hung apples and nuts on them, and later candles. In the 1840s, the idea spread to Britain and then around the world.",
-      tryThis: "Decorate a tree or a houseplant with paper stars, ribbons, or things you have at home.",
+      story: "Evergreen trees stay green all winter. Long ago, people saw them as a sign of hope. In Germany, families began to bring trees indoors. They hung apples, nuts, and later candles on them. Today we use electric lights, which are much safer. The idea spread around the world in the 1800s.",
+      tryThis: "Hang paper stars or ribbons on a tree or a houseplant. Use things you have at home.",
       adultHelp: false
     },
     {
@@ -89,7 +89,7 @@ const ADVENT_DAYS_DATA = {
       title: "The Night of Little Candles",
       emoji: "🏮",
       place: "Colombia",
-      story: "On the evening of December 7, families in Colombia light candles. It is called Día de las Velitas, the Day of the Little Candles. Candles and paper lanterns glow in windows and along the streets. For many people, this night starts the Christmas season.",
+      story: "On the night of December 7, families in Colombia light candles together. They call it Día de las Velitas, the Day of the Little Candles. Candles and paper lanterns glow in windows and along the streets. For many people, this night is the start of Christmas.",
       tryThis: "With a grown-up, light a candle at dusk. Or switch on a lantern and enjoy the glow.",
       adultHelp: true
     },
@@ -100,7 +100,7 @@ const ADVENT_DAYS_DATA = {
       title: "The Yule Log",
       emoji: "🔥",
       place: "France and Britain",
-      story: "Yule is an old name for midwinter in northern Europe. For hundreds of years, families in Britain and France burned a big log at Christmas. Some saved a piece for good luck. Today, people in France eat a bûche de Noël. It is a cake shaped like a log.",
+      story: "Yule is an old name for midwinter in northern Europe. For hundreds of years, families in Britain and France burned a big log in the fireplace at Christmas. Some saved a piece for good luck. Today, people in France eat a bûche de Noël. It is a cake shaped like a log.",
       tryThis: "Decorate a plain cake or a bread roll so it looks like a little log.",
       adultHelp: false
     },
@@ -112,7 +112,7 @@ const ADVENT_DAYS_DATA = {
       emoji: "🍰",
       place: "Japan",
       story: "In Japan, Christmas is not a public holiday. Many families still enjoy a special treat. It is a light sponge cake with whipped cream and bright red strawberries. The red and white colors look cheerful. Families share the cake around December 24 or 25.",
-      tryThis: "Share strawberries, or another red and white treat, with your family today.",
+      tryThis: "Share some strawberries with your family today. Or pick another red and white treat.",
       adultHelp: false
     },
     {
@@ -155,7 +155,7 @@ const ADVENT_DAYS_DATA = {
       title: "Saint Lucia's Crown of Light",
       emoji: "👑",
       place: "Sweden",
-      story: "December 13 is Saint Lucia Day in Sweden. It is a festival of light in the darkest part of the year. One girl leads a parade in a white gown and a crown of candles. Today the candles are often battery lights. Everyone sings and eats golden saffron buns.",
+      story: "December 13 is Saint Lucia Day in Sweden. It is a festival of light in the darkest part of the year. One girl leads a parade in a white gown and a crown of candles. Today the candles are often battery lights, which are safer. Everyone sings and eats golden saffron buns.",
       tryThis: "Make a paper crown and draw yellow lights on it. Wear it and sing a song together.",
       adultHelp: false
     },
@@ -178,7 +178,7 @@ const ADVENT_DAYS_DATA = {
       emoji: "🌞",
       place: "Australia",
       story: "In Australia, December is the start of summer. Christmas there looks very different from snowy pictures. Many families go to the beach, have a barbecue, or eat a cold lunch outside. Some hang tinsel on surfboards. Santa may even swap his warm coat for shorts.",
-      tryThis: "Imagine Christmas in summer. Draw yourself celebrating in sunglasses or a swimsuit.",
+      tryThis: "Draw yourself having Christmas at the beach. Add sunglasses or a swimsuit.",
       adultHelp: false
     },
     {
@@ -189,7 +189,7 @@ const ADVENT_DAYS_DATA = {
       emoji: "🏠",
       place: "Mexico",
       story: "Las Posadas start on December 16 and last nine nights. Neighbors walk together and sing. They act out Mary and Joseph looking for a place to stay. Each night ends with a party at one home. Children often break a piñata filled with candy.",
-      tryThis: "Sing a favorite song with your family as you walk through your home or around the block.",
+      tryThis: "Sing a song you love with your family. Walk through your home or around the block as you sing.",
       adultHelp: false
     },
     {
@@ -210,7 +210,7 @@ const ADVENT_DAYS_DATA = {
       title: "Skating to Early Church",
       emoji: "⛪",
       place: "Venezuela",
-      story: "In Caracas, Venezuela, there are early-morning church services in the nine days before Christmas. For many years, families roller-skated to them through the city streets. Fewer people skate there now, but the custom is still remembered with joy. It turned the trip to church into a party on wheels.",
+      story: "In Caracas, Venezuela, people go to church early in the morning for nine days before Christmas. Since the 1950s, many have gone on roller skates. Fewer people skate now, and most stay on streets near home. But skating still makes the trip to church feel like a party.",
       tryThis: "Go for a walk, bike ride, or skate with a grown-up. Wear a helmet on wheels.",
       adultHelp: true
     },
@@ -276,7 +276,7 @@ const ADVENT_DAYS_DATA = {
       title: "Christmas Eve Around the World",
       emoji: "🎁",
       place: "Around the world",
-      story: "In many countries, the big Christmas party is on the evening of December 24. Germany, Poland, Sweden, Finland, and Mexico are some of them. Families share a special meal, sing, go to church, and open gifts. It is a night for being together and for thinking of people far away.",
+      story: "In many countries, the big night is December 24, not December 25. Germany, Poland, Sweden, and Mexico are some of them. Families share a special meal and sing. Many go to church and open gifts. It is a night to be together and to think of people far away.",
       tryThis: "Call or write to someone far away. Tell them one thing you like about them.",
       adultHelp: false
     },
