@@ -50,7 +50,8 @@
     lastOpener: null,
     toastTimer: 0,
     cardTimer: 0,
-    audio: null
+    audio: null,
+    audioHidden: false
   };
 
   const elements = {
@@ -116,9 +117,22 @@
 
   /* ---------- Sound: two small synthesised tones, no audio files ---------- */
 
+  const audioStep = () => core.audioStep({ state: app.audio.state, hiddenSinceMade: app.audioHidden });
+
+  const renewAudio = (Context) => {
+    if (app.audio && app.audio.state !== "closed") app.audio.close().catch(() => {});
+    app.audio = new Context();
+    app.audioHidden = false;
+  };
+
+  /* Every sound is played from inside a press, the only time a browser
+     allows audio to be started or woken. Notes queued while it wakes play
+     as soon as it does. */
   const audioContext = () => {
     const Context = root.AudioContext || root.webkitAudioContext;
-    if (!app.audio && Context) app.audio = new Context();
+    if (!Context) return null;
+    if (!app.audio || audioStep() === "renew") renewAudio(Context);
+    if (audioStep() === "wake") app.audio.resume().catch(() => {});
     return app.audio;
   };
 
@@ -407,7 +421,8 @@
 
   setInterval(refreshClock, CLOCK_CHECK_MS);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) refreshClock();
+    if (document.hidden) app.audioHidden = true;
+    else refreshClock();
   });
 
   render();

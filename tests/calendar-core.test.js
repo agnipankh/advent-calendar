@@ -498,6 +498,21 @@ describe("sounds", () => {
   test("a locked day answers with the locked tone", () => {
     assert.equal(core.pressSound("locked"), "locked");
   });
+  test("a running audio output is played through as it is", () => {
+    assert.equal(core.audioStep({ state: "running", hiddenSinceMade: false }), "play");
+  });
+  test("a sleeping or interrupted audio output is woken before a sound is played", () => {
+    assert.equal(core.audioStep({ state: "suspended", hiddenSinceMade: false }), "wake");
+    assert.equal(core.audioStep({ state: "interrupted", hiddenSinceMade: false }), "wake");
+  });
+  test("an audio output is replaced once the page has been hidden, whatever state it reports", () => {
+    ["running", "suspended", "interrupted", "closed"].forEach((state) => {
+      assert.equal(core.audioStep({ state, hiddenSinceMade: true }), "renew", state);
+    });
+  });
+  test("a closed audio output is replaced", () => {
+    assert.equal(core.audioStep({ state: "closed", hiddenSinceMade: false }), "renew");
+  });
 });
 
 describe("lamp light", () => {
