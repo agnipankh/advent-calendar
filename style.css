@@ -79,6 +79,27 @@ body {
   display: block;
 }
 
+/* ---------- First-screen veil ---------- */
+
+/* The scene waits behind the frame until its paintings are ready, then
+   fades in, so the code-drawn stand-ins are not seen being replaced. The
+   page starts veiled in the markup and app.js lifts the veil. Visibility,
+   not display, so the canvases keep their size while hidden. */
+.stage > .scene,
+.stage > .banner,
+.stage > .plaque,
+.stage > .tree {
+  transition: opacity 0.6s ease;
+}
+
+.stage.is-loading > .scene,
+.stage.is-loading > .banner,
+.stage.is-loading > .plaque,
+.stage.is-loading > .tree {
+  opacity: 0;
+  visibility: hidden;
+}
+
 /* ---------- Title ribbon ---------- */
 
 .banner {

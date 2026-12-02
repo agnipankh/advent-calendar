@@ -28,7 +28,7 @@ A gold notice at the top shows when a preview is active. Days opened during a pr
 
 | File | Role |
 |---|---|
-| `src/calendar-core.js` | All rules as pure functions: season year, unlocking, countdowns, saved progress, ornament layout, moon phase, messages. Tested in `tests/`. |
+| `src/calendar-core.js` | All rules as pure functions: season year, unlocking, countdowns, saved progress, ornament layout, moon phase, first-screen reveal, messages. Tested in `tests/`. |
 | `src/app.js` | Reads the clock and storage, renders the ornaments and cards, handles input. Holds no rules. |
 | `src/scene.js` | Draws the background painting, then the moon, tree lights and snowfall over it. If the painting fails to load it draws a simpler scene in code. |
 | `assets/images/background.jpg` | The oil-style background painting. `docs/background-art-prompt.md` holds the prompt that generated it and `docs/art-source/` the full-size original. |
@@ -40,6 +40,7 @@ A gold notice at the top shows when a preview is active. Days opened during a pr
 - **Saved progress.** Opened days are stored in the browser's `localStorage` under `advent-calendar:<year>:opened`. Progress is per device and per address, so `file://` and `http://localhost` keep separate progress.
 - **Moon.** The moon shows the real phase for the date. In 2026 it is new on 9 December and full on 24 December.
 - **Scene.** Each opened day lights more bulbs on the tree and brightens the star.
+- **First screen.** The scene stays hidden behind its frame until the background, the ribbon and every ornament painting has loaded or failed, then fades in. This stops the code-drawn stand-ins from showing first and being replaced. If the paintings take longer than `ART_WAIT_MS` in `src/calendar-core.js` (4 seconds), the scene is shown with the stand-ins and each painting replaces its stand-in when it arrives.
 - **Layout.** Ornament positions are fitted to the tree in the painting. If you replace the painting, adjust `TREE` in `src/calendar-core.js` to match the new tree.
 
 The date lock runs in the browser only. Anyone can bypass it by changing the device clock or adding `?preview=all`.

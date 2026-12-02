@@ -270,3 +270,49 @@ describe("messages", () => {
     assert.equal(core.dayLabel({ day: 2, status: "opened", today }), "2 December, opened. Show again");
   });
 });
+
+describe("first-screen paintings", () => {
+  const background = "assets/images/background.jpg";
+  const ribbon = "assets/images/ui/banner.png";
+  const scenery = [background, ribbon];
+  const settleAll = (awaited, items) => items.reduce(core.artSettled, awaited);
+
+  test("the scenery and every ornament are each awaited", () => {
+    assert.deepEqual(core.awaitArt({ scenery, days: [1, 2, 25] }), [
+      background,
+      ribbon,
+      core.ornamentArt(1),
+      core.ornamentArt(2),
+      core.ornamentArt(25)
+    ]);
+  });
+  test("the scene stays veiled while the background is still loading", () => {
+    const awaited = settleAll(core.awaitArt({ scenery, days: [1, 2] }), [ribbon, core.ornamentArt(1), core.ornamentArt(2)]);
+    assert.deepEqual(awaited, [background]);
+    assert.equal(core.sceneRevealed({ awaited, timedOut: false }), false);
+  });
+  test("ornaments that share one painting are still awaited one by one", () => {
+    const awaited = settleAll(core.awaitArt({ scenery, days: [1, 2, 3] }), [background, ribbon, core.ornamentArt(1)]);
+    assert.deepEqual(awaited, [core.ornamentArt(2), core.ornamentArt(3)]);
+    assert.equal(core.sceneRevealed({ awaited, timedOut: false }), false);
+  });
+  test("the scene is revealed once every painting has loaded or failed", () => {
+    const awaited = settleAll(core.awaitArt({ scenery, days: [1, 2] }), [background, ribbon, core.ornamentArt(1), core.ornamentArt(2)]);
+    assert.deepEqual(awaited, []);
+    assert.equal(core.sceneRevealed({ awaited, timedOut: false }), true);
+  });
+  test("the scene is revealed at the wait limit even if paintings are still loading", () => {
+    assert.equal(core.sceneRevealed({ awaited: [background], timedOut: true }), true);
+  });
+  test("a painting nobody is waiting for changes nothing", () => {
+    assert.deepEqual(core.artSettled([background], core.ornamentArt(4)), [background]);
+  });
+  test("settling a painting leaves the earlier list untouched", () => {
+    const awaited = core.awaitArt({ scenery, days: [] });
+    core.artSettled(awaited, background);
+    assert.deepEqual(awaited, [background, ribbon]);
+  });
+  test("the wait limit is long enough for a slow connection and short enough not to look broken", () => {
+    assert.ok(core.ART_WAIT_MS >= 2000 && core.ART_WAIT_MS <= 8000, `limit is ${core.ART_WAIT_MS}ms`);
+  });
+});

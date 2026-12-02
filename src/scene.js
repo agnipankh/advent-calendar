@@ -118,14 +118,20 @@
   const FAR_SNOW = { seed: 404, radius: [0.0014, 0.0034], fall: [0.014, 0.034], sway: [0.004, 0.014], alpha: [0.3, 0.65], ground: [0.74, 0.86] };
   const NEAR_SNOW = { seed: 909, radius: [0.0032, 0.0074], fall: [0.045, 0.105], sway: [0.008, 0.024], alpha: [0.75, 1], ground: [0.895, 0.97] };
 
-  const loadImage = (src, onLoad) => {
-    if (!src) return;
+  /* Reports the image once it has loaded, or null if there is none to load
+     or it fails. */
+  const loadImage = (src, onSettled) => {
+    if (!src) {
+      onSettled(null);
+      return;
+    }
     const image = new Image();
-    image.onload = () => onLoad(image);
+    image.onload = () => onSettled(image);
+    image.onerror = () => onSettled(null);
     image.src = src;
   };
 
-  const create = ({ canvas, frontCanvas, tree, perches, reducedMotion, backgroundSrc }) => {
+  const create = ({ canvas, frontCanvas, tree, perches, reducedMotion, backgroundSrc, onBackgroundSettled = () => {} }) => {
     const ctx = canvas.getContext("2d");
     const front = frontCanvas.getContext("2d");
     const backLayer = document.createElement("canvas");
@@ -787,15 +793,19 @@
       refresh();
     };
 
-    loadImage(backgroundSrc, (image) => {
-      art.image = image;
-      refresh();
-    });
-
     new ResizeObserver(resize).observe(canvas);
     document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
     resize();
     start();
+
+    /* The caller hears that the background has settled only after the
+       painting, if there is one, is on the canvas. */
+    loadImage(backgroundSrc, (image) => {
+      art.image = image;
+      refresh();
+      paintFrame(loop.last);
+      onBackgroundSettled();
+    });
 
     return { setState, shake };
   };

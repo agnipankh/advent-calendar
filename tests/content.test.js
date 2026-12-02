@@ -44,3 +44,19 @@ describe("calendar content", () => {
     assert.ok(Object.values(counts).every((count) => count <= 2));
   });
 });
+
+describe("first screen", () => {
+  const page = fs.readFileSync(inRepository("index.html"), "utf8");
+  const attribute = (tag, name) => (new RegExp(`${name}="([^"]*)"`).exec(tag) || [])[1];
+  const preloaded = (page.match(/<link\b[^>]*rel="preload"[^>]*>/g) || []).map((tag) => attribute(tag, "href"));
+
+  test("the scene starts veiled in the markup, before any script runs", () => {
+    const stage = /<main\b[^>]*id="stage"[^>]*>/.exec(page)[0];
+    assert.ok(attribute(stage, "class").split(/\s+/).includes("is-loading"));
+  });
+
+  test("the background and ribbon paintings are preloaded and present", () => {
+    assert.deepEqual(preloaded, ["assets/images/background.jpg", "assets/images/ui/banner.png"]);
+    assert.deepEqual(preloaded.filter((file) => !fs.existsSync(inRepository(file))), []);
+  });
+});

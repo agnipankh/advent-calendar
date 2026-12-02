@@ -166,6 +166,21 @@
     };
   };
 
+  /* Product choice: how long the first screen stays veiled waiting for its
+     paintings. Past this it is shown with the code-drawn stand-ins, and a
+     painting that arrives later replaces its stand-in in view. */
+  const ART_WAIT_MS = 4000;
+
+  /* Each ornament is awaited in its own right: several share one image
+     file, but each shows its painting at its own moment. */
+  const ornamentArt = (day) => `ornament ${day}`;
+
+  const awaitArt = ({ scenery, days }) => [...scenery, ...days.map(ornamentArt)];
+
+  const artSettled = (awaited, source) => awaited.filter((candidate) => candidate !== source);
+
+  const sceneRevealed = ({ awaited, timedOut }) => timedOut === true || awaited.length === 0;
+
   const sleeps = (count) => `${count} ${count === 1 ? "sleep" : "sleeps"}`;
 
   const plaqueText = (state) => {
@@ -215,6 +230,11 @@
     addOpened,
     treeLayout,
     moonPhase,
+    ART_WAIT_MS,
+    ornamentArt,
+    awaitArt,
+    artSettled,
+    sceneRevealed,
     plaqueText,
     lockedMessage,
     cardKicker,
