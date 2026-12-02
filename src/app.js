@@ -274,11 +274,14 @@
       : `Preview: ${today.day} ${MONTHS[today.month - 1]} ${today.year}`;
   };
 
+  /* How far this device's clock is ahead of UTC on the evening of a day. */
+  const eveningOffset = ({ year, month, day }) => -new Date(year, month - 1, day, 21).getTimezoneOffset();
+
   const renderScene = () => {
     const openedNow = dayButtons.filter((button) => button.dataset.status === "opened").length;
     scene.setState({
       progress: openedNow / core.TOTAL_DAYS,
-      moon: core.moonPhase(app.clock.today),
+      moon: core.moonPhase(app.clock.today, { utcOffsetMinutes: eveningOffset(app.clock.today) }),
       starLit: statusOf(core.TOTAL_DAYS) === "opened"
     });
   };

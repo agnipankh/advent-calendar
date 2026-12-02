@@ -294,6 +294,43 @@ describe("moon phase", () => {
   test("waning after the full moon", () => {
     assert.equal(core.moonPhase(on(2026, 12, 28)).waxing, false);
   });
+  /* The last quarter fell at 06:08 UTC on 1 December 2026 (US Naval
+     Observatory), so by that evening the moon was a waning crescent. */
+  test("a waning crescent, just under half lit, on the evening of 1 December 2026", () => {
+    const moon = core.moonPhase(on(2026, 12, 1));
+    assert.equal(moon.waxing, false);
+    assert.ok(moon.illumination > 0.38 && moon.illumination < 0.48, `illumination ${moon.illumination}`);
+  });
+  test("a thin waning crescent four days before the new moon", () => {
+    const moon = core.moonPhase(on(2026, 12, 5));
+    assert.equal(moon.waxing, false);
+    assert.ok(moon.illumination > 0.05 && moon.illumination < 0.13, `illumination ${moon.illumination}`);
+  });
+  test("each phase falls within the hour of its published time", () => {
+    const at = (day, hour, minute) => core.moonPhase(day, { hour: hour + minute / 60 });
+    const hour = 1 / 24 / 29.53;
+    assert.ok(Math.abs(at(on(2026, 12, 1), 6, 8).phase - 0.75) < hour, "last quarter, 1 December 06:08 UTC");
+    assert.ok(Math.min(at(on(2026, 12, 9), 0, 52).phase, 1 - at(on(2026, 12, 9), 0, 52).phase) < hour, "new moon, 9 December 00:52 UTC");
+    assert.ok(Math.abs(at(on(2026, 12, 17), 5, 42).phase - 0.25) < hour, "first quarter, 17 December 05:42 UTC");
+    assert.ok(Math.abs(at(on(2026, 12, 24), 1, 28).phase - 0.5) < hour, "full moon, 24 December 01:28 UTC");
+  });
+  /* Nine in the evening of 1 December comes 21 hours earlier in Auckland
+     (08:00 UTC) than in Los Angeles (05:00 UTC on the 2nd), and the waning
+     moon loses about a tenth of its light in that time. */
+  test("the moon is shown as it is in the viewer's own evening", () => {
+    const auckland = core.moonPhase(on(2026, 12, 1), { utcOffsetMinutes: 13 * 60 });
+    const losAngeles = core.moonPhase(on(2026, 12, 1), { utcOffsetMinutes: -8 * 60 });
+    assert.ok(auckland.illumination > 0.47 && auckland.illumination < 0.5, `Auckland ${auckland.illumination}`);
+    assert.ok(losAngeles.illumination > 0.37 && losAngeles.illumination < 0.42, `Los Angeles ${losAngeles.illumination}`);
+  });
+  test("the lit share matches the shape that the phase draws", () => {
+    range(1, 31).forEach((day) => {
+      const moon = core.moonPhase(on(2026, 12, day));
+      const drawn = (1 - Math.cos(2 * Math.PI * moon.phase)) / 2;
+      assert.ok(Math.abs(drawn - moon.illumination) < 1e-9, `day ${day}`);
+      assert.equal(moon.waxing, moon.phase < 0.5);
+    });
+  });
 });
 
 describe("messages", () => {

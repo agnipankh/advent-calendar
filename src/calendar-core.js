@@ -322,14 +322,44 @@
     return [{ day: CHRISTMAS_DAY, kind: "star", ...TREE.star, scale: 1, size: STAR_SIZE }, ...ornaments];
   };
 
-  const SYNODIC_MONTH_DAYS = 29.530588853;
-  const REFERENCE_NEW_MOON_JD = 2451550.1;
-  const UNIX_EPOCH_JD = 2440587.5;
+  /* The moon as it stands at `hour` on the given day, where the viewer's
+     clock is `utcOffsetMinutes` ahead of UTC. `phase` runs from 0 at new
+     moon through 0.5 at full and back to 1; `illumination` is the share of
+     the disc that is lit.
 
-  const moonPhase = (today) => {
-    const noonJd = (utcMs(today) + MS_PER_DAY / 2) / MS_PER_DAY + UNIX_EPOCH_JD;
-    const cycles = (noonJd - REFERENCE_NEW_MOON_JD) / SYNODIC_MONTH_DAYS;
-    const phase = cycles - Math.floor(cycles);
+     The angle between the moon and the sun comes from their mean motions
+     plus the six largest corrections for the moon's uneven orbit (Meeus,
+     Astronomical Algorithms, chapter 48). It places each phase within about
+     half an hour of the published time. Counting average months from a
+     known new moon, as this did before, can be more than half a day out,
+     enough to draw a crescent as a bulging moon near the quarters.
+
+     Product choice: the moon is shown as it is at nine in the evening. */
+  const MOON_HOUR = 21;
+  const UNIX_EPOCH_JD = 2440587.5;
+  const J2000_JD = 2451545;
+  const DAYS_PER_CENTURY = 36525;
+  const DEGREES = Math.PI / 180;
+
+  const sunMoonAngle = (julianDay) => {
+    const centuries = (julianDay - J2000_JD) / DAYS_PER_CENTURY;
+    const elongation = (297.8501921 + 445267.1114034 * centuries - 0.0018819 * centuries * centuries) * DEGREES;
+    const sunAnomaly = (357.5291092 + 35999.0502909 * centuries - 0.0001536 * centuries * centuries) * DEGREES;
+    const moonAnomaly = (134.9633964 + 477198.8675055 * centuries + 0.0087414 * centuries * centuries) * DEGREES;
+    const corrections =
+      6.289 * Math.sin(moonAnomaly) -
+      2.1 * Math.sin(sunAnomaly) +
+      1.274 * Math.sin(2 * elongation - moonAnomaly) +
+      0.658 * Math.sin(2 * elongation) +
+      0.214 * Math.sin(2 * moonAnomaly) +
+      0.11 * Math.sin(elongation);
+    return elongation + corrections * DEGREES;
+  };
+
+  const moonPhase = (today, { hour = MOON_HOUR, utcOffsetMinutes = 0 } = {}) => {
+    const instant = utcMs(today) + hour * 3600000 - utcOffsetMinutes * 60000;
+    const turns = sunMoonAngle(instant / MS_PER_DAY + UNIX_EPOCH_JD) / (2 * Math.PI);
+    const phase = turns - Math.floor(turns);
     return {
       phase,
       illumination: (1 - Math.cos(2 * Math.PI * phase)) / 2,
