@@ -256,10 +256,12 @@ body {
   outline-offset: 0.2cqw;
 }
 
+/* --scale (set by app.js) makes ornaments higher up the tree a little
+   smaller. The button around each one stays a full-size tap target. */
 .bauble {
   position: relative;
-  width: 74%;
-  height: 74%;
+  width: calc(74% * var(--scale, 1));
+  height: calc(74% * var(--scale, 1));
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -301,7 +303,7 @@ body {
   transform: translate(calc(var(--nudge-x, 0) * 1em), calc(var(--nudge-y, 0) * 1em));
   font-family: var(--font-script);
   font-weight: 400;
-  font-size: 5.3cqw;
+  font-size: calc(5.3cqw * var(--scale, 1));
   line-height: 1;
   color: var(--ink);
   text-shadow: 0 0.15cqw 0.2cqw rgba(30, 14, 0, 0.75), 0 0 0.8cqw rgba(0, 0, 0, 0.35);

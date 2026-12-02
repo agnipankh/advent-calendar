@@ -114,7 +114,12 @@
 
   /* Fractions of the 2:3 stage, fitted to the tree in the background
      painting (tip at 20% down, lowest boughs at 87%). The scene painter
-     reads the same values for its lights and its fallback tree. */
+     reads the same values for its lights and its fallback tree.
+
+     Ornaments start on the rows, are each nudged by up to `stagger` so the
+     tree does not look like a grid, and are then eased apart until every
+     tap target is clear of the others. `edgeSlack` and `rowSlack` are how
+     far a nudged ornament may sit beyond the ends of the rows. */
   const TREE = {
     star: { x: 0.5, y: 0.2 },
     rows: [
@@ -127,28 +132,111 @@
     ],
     firstRowY: 0.318,
     rowGap: 0.099,
-    jitterX: 0.005,
-    jitterY: 0.003
+    stagger: { x: 0.035, y: 0.022 },
+    edgeSlack: 0.01,
+    rowSlack: 0.015,
+    /* Product choice: how much smaller the highest ornaments are than the
+       lowest, as if the top of the tree were further away. */
+    topShrink: 0.1
   };
-  /* Painted ball diameter and star width, as fractions of the stage width.
-     style.css sizes the sprites to match. */
+  /* Painted ball diameter at the foot of the tree and star width, as
+     fractions of the stage width. style.css sizes the sprites to match. */
   const ORNAMENT_SIZE = 0.102;
   const STAR_SIZE = 0.16;
+  const STAGE_ASPECT = 1.5;
+  /* A 44px tap target on the narrowest stage (320px), as fractions of the
+     stage width. Ornament targets are this wide; the star's is STAR_SIZE. */
+  const TAP_TARGET = 44 / 320;
+  const CLEARANCE = 0.002;
+  const SETTLE_PASSES = 400;
 
   const round4 = (value) => Math.round(value * 10000) / 10000;
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+  const lastRowY = TREE.firstRowY + (TREE.rows.length - 1) * TREE.rowGap;
+
+  /* Half the width of the rows at a height down the stage. */
+  const rowHalfWidthAt = (y) => {
+    const along = clamp((y - TREE.firstRowY) / TREE.rowGap, 0, TREE.rows.length - 1);
+    const above = Math.min(TREE.rows.length - 2, Math.floor(along));
+    const from = TREE.rows[above].halfWidth;
+    return from + (TREE.rows[above + 1].halfWidth - from) * (along - above);
+  };
+
+  const ontoTree = ({ x, y }) => {
+    const height = clamp(y, TREE.firstRowY - TREE.rowSlack, lastRowY + TREE.rowSlack);
+    const reach = Math.min(rowHalfWidthAt(height) + TREE.edgeSlack, 0.5 - TAP_TARGET / 2 - CLEARANCE);
+    return { x: clamp(x, 0.5 - reach, 0.5 + reach), y: height };
+  };
+
+  const apart = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * STAGE_ASPECT);
+
+  const isClear = (spots) =>
+    spots.every(
+      (spot, index) =>
+        apart(spot, TREE.star) >= (TAP_TARGET + STAR_SIZE) / 2 &&
+        spots.slice(index + 1).every((other) => apart(spot, other) >= TAP_TARGET)
+    );
+
+  /* Moves `spot` directly away from `from` until they are `gap` apart. */
+  const pushedFrom = (spot, from, gap) => {
+    const distance = apart(spot, from);
+    if (distance >= gap || distance === 0) return spot;
+    const step = (gap - distance) / distance;
+    return { x: spot.x + (spot.x - from.x) * step, y: spot.y + (spot.y - from.y) * step };
+  };
+
+  /* One pass of easing apart: every spot steps away from each neighbour that
+     is too close, and from the star, and is then held on the tree. Spots are
+     updated in place, one after another, because each step depends on where
+     the earlier ones have just moved to. */
+  const easedApart = (spots) => {
+    const eased = spots.map((spot) => ({ ...spot }));
+    eased.forEach((spot, index) => {
+      eased.forEach((other, otherIndex) => {
+        if (otherIndex <= index) return;
+        const gap = TAP_TARGET + CLEARANCE;
+        const short = gap - apart(spot, other);
+        if (short <= 0) return;
+        const away = pushedFrom(spot, other, apart(spot, other) + short / 2);
+        const back = pushedFrom(other, spot, apart(spot, other) + short / 2);
+        Object.assign(spot, away);
+        Object.assign(other, back);
+      });
+      Object.assign(spot, ontoTree(pushedFrom(spot, TREE.star, (TAP_TARGET + STAR_SIZE) / 2 + CLEARANCE)));
+    });
+    return eased;
+  };
+
+  /* Positions are published to four decimal places, so they are judged
+     clear only once they are clear as published. */
+  const published = (spots) => spots.map(({ x, y }) => ({ x: round4(x), y: round4(y) }));
+
+  const settled = (spots, passes) =>
+    passes === 0 || isClear(published(spots)) ? spots : settled(easedApart(spots), passes - 1);
+
+  /* 1 at the lowest row, shrinking steadily to 1 - topShrink at the highest. */
+  const ornamentScale = (y) =>
+    1 - TREE.topShrink * clamp((lastRowY - y) / (lastRowY - TREE.firstRowY), 0, 1);
 
   const treeLayout = ({ seed }) => {
     const random = seededRandom(seed);
-    const jitter = (amount) => (random() * 2 - 1) * amount;
-    const slots = TREE.rows.flatMap((row, rowIndex) =>
+    const nudge = (amount) => (random() * 2 - 1) * amount;
+    const onRows = TREE.rows.flatMap((row, rowIndex) =>
       Array.from({ length: row.count }, (_, column) => ({
-        x: round4(0.5 - row.halfWidth + (2 * row.halfWidth * column) / (row.count - 1) + jitter(TREE.jitterX)),
-        y: round4(TREE.firstRowY + rowIndex * TREE.rowGap + jitter(TREE.jitterY))
+        x: 0.5 - row.halfWidth + (2 * row.halfWidth * column) / (row.count - 1),
+        y: TREE.firstRowY + rowIndex * TREE.rowGap
       }))
     );
-    const days = shuffled(Array.from({ length: slots.length }, (_, index) => index + 1), random);
-    const ornaments = slots.map((slot, index) => ({ day: days[index], kind: "ornament", ...slot }));
-    return [{ day: CHRISTMAS_DAY, kind: "star", ...TREE.star }, ...ornaments];
+    const nudged = onRows.map((spot) => ontoTree({ x: spot.x + nudge(TREE.stagger.x), y: spot.y + nudge(TREE.stagger.y) }));
+    const staggered = published(settled(nudged, SETTLE_PASSES));
+    const spots = isClear(staggered) ? staggered : published(onRows);
+    const days = shuffled(Array.from({ length: spots.length }, (_, index) => index + 1), random);
+    const ornaments = spots.map((spot, index) => {
+      const scale = round4(ornamentScale(spot.y));
+      return { day: days[index], kind: "ornament", ...spot, scale, size: round4(ORNAMENT_SIZE * scale) };
+    });
+    return [{ day: CHRISTMAS_DAY, kind: "star", ...TREE.star, scale: 1, size: STAR_SIZE }, ...ornaments];
   };
 
   const SYNODIC_MONTH_DAYS = 29.530588853;

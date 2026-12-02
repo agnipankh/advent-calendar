@@ -169,6 +169,16 @@ describe("progress", () => {
 describe("tree layout", () => {
   const layout = core.treeLayout({ seed: 2512 });
   const ASPECT = 1.5;
+  const ornamentsOf = (slots) => slots.filter((slot) => slot.kind === "ornament");
+  /* Half the width of the tree in the painting at a height down the stage. */
+  const boughHalfWidth = (y) => 0.095 + (y - 0.3) * 0.7;
+  const crowded = (slots) =>
+    slots.flatMap((a, i) =>
+      slots
+        .slice(i + 1)
+        .filter((b) => Math.hypot(a.x - b.x, (a.y - b.y) * ASPECT) < 44 / 320)
+        .map((b) => `days ${a.day} and ${b.day}`)
+    );
   test("places every day exactly once", () => {
     assert.deepEqual(layout.map((slot) => slot.day).sort((a, b) => a - b), range(1, 25));
   });
@@ -198,13 +208,52 @@ describe("tree layout", () => {
     });
   });
   test("44px tap targets never overlap, even on a 320px screen", () => {
-    const minGap = 44 / 320;
-    layout.forEach((a, i) => {
-      layout.slice(i + 1).forEach((b) => {
-        const gap = Math.hypot(a.x - b.x, (a.y - b.y) * ASPECT);
-        assert.ok(gap >= minGap, `days ${a.day} and ${b.day} are ${gap.toFixed(3)} apart`);
+    assert.deepEqual(crowded(layout), []);
+  });
+  test("any seed keeps the tap targets apart, on the stage and on the tree's boughs", () => {
+    range(1, 200).forEach((seed) => {
+      const seeded = core.treeLayout({ seed });
+      assert.deepEqual(crowded(seeded), [], `seed ${seed}`);
+      ornamentsOf(seeded).forEach((slot) => {
+        assert.ok(slot.x >= 22 / 320 && slot.x <= 1 - 22 / 320, `seed ${seed} day ${slot.day} x=${slot.x}`);
+        assert.ok(Math.abs(slot.x - 0.5) <= boughHalfWidth(slot.y), `seed ${seed} day ${slot.day} is off the tree`);
+        assert.ok(slot.y >= 0.29 && slot.y <= 0.84, `seed ${seed} day ${slot.day} y=${slot.y}`);
       });
     });
+  });
+  test("ornaments do not hang in level rows", () => {
+    const heights = ornamentsOf(layout).map((slot) => slot.y);
+    const mostAtOneLevel = Math.max(...heights.map((y) => heights.filter((other) => Math.abs(other - y) <= 0.004).length));
+    assert.ok(mostAtOneLevel <= 3, `${mostAtOneLevel} ornaments hang level with each other`);
+  });
+  test("the left of the tree is not a mirror of the right", () => {
+    const ornaments = ornamentsOf(layout);
+    const mirrorMiss = ornaments.map((slot) =>
+      Math.min(...ornaments.map((other) => Math.hypot(1 - slot.x - other.x, (slot.y - other.y) * ASPECT)))
+    );
+    const typicalMiss = mirrorMiss.reduce((sum, miss) => sum + miss, 0) / mirrorMiss.length;
+    assert.ok(typicalMiss >= 0.02, `mirror images are only ${typicalMiss.toFixed(4)} apart`);
+  });
+  test("ornaments shrink by a tenth from the foot of the tree to the top", () => {
+    const byHeight = ornamentsOf(layout).slice().sort((a, b) => a.y - b.y);
+    const highest = byHeight[0];
+    const lowest = byHeight[byHeight.length - 1];
+    assert.ok(lowest.scale > 0.99 && lowest.scale <= 1, `lowest is ${lowest.scale}`);
+    assert.ok(highest.scale >= 0.9 && highest.scale < 0.91, `highest is ${highest.scale}`);
+  });
+  test("an ornament is never larger than one hanging below it", () => {
+    const byHeight = ornamentsOf(layout).slice().sort((a, b) => a.y - b.y);
+    byHeight.slice(1).forEach((lower, index) => {
+      assert.ok(byHeight[index].scale <= lower.scale, `day ${byHeight[index].day} outsizes day ${lower.day}`);
+    });
+  });
+  test("each ornament's size follows its scale, and the star keeps its own", () => {
+    ornamentsOf(layout).forEach((slot) => {
+      assert.ok(Math.abs(slot.size - core.ORNAMENT_SIZE * slot.scale) < 0.0001, `day ${slot.day} size ${slot.size}`);
+    });
+    const star = layout.find((slot) => slot.kind === "star");
+    assert.equal(star.scale, 1);
+    assert.equal(star.size, core.STAR_SIZE);
   });
 });
 

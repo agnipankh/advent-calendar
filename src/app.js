@@ -107,7 +107,7 @@
       kind: slot.kind,
       x: slot.x,
       y: slot.y,
-      radius: (slot.kind === "star" ? core.STAR_SIZE : core.ORNAMENT_SIZE) / 2
+      radius: slot.size / 2
     })),
     reducedMotion,
     backgroundSrc: BACKGROUND_SRC,
@@ -195,6 +195,7 @@
     button.dataset.tone = toneFor(slot.day);
     button.style.setProperty("--x", slot.x);
     button.style.setProperty("--y", slot.y);
+    button.style.setProperty("--scale", slot.scale);
     bauble.className = "bauble";
     bauble.append(createArt(button));
     number.className = "day-number";

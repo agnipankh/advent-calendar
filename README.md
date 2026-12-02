@@ -42,6 +42,8 @@ A gold notice at the top shows when a preview is active. Days opened during a pr
 - **Scene.** Each opened day lights more bulbs on the tree and brightens the star.
 - **First screen.** The scene stays hidden behind its frame until the background, the ribbon and every ornament painting has loaded or failed, then fades in. This stops the code-drawn stand-ins from showing first and being replaced. If the paintings take longer than `ART_WAIT_MS` in `src/calendar-core.js` (4 seconds), the scene is shown with the stand-ins and each painting replaces its stand-in when it arrives.
 - **Layout.** Ornament positions are fitted to the tree in the painting. If you replace the painting, adjust `TREE` in `src/calendar-core.js` to match the new tree.
+  - Ornaments start on six rows and are each nudged by up to `TREE.stagger`, so the tree does not look like a grid. They are then eased apart until every 44px tap target is clear of the others on a 320px screen.
+  - Ornaments get smaller towards the top of the tree, by `TREE.topShrink` (10%) at the highest row. Tap targets stay full size.
 
 The date lock runs in the browser only. Anyone can bypass it by changing the device clock or adding `?preview=all`.
 
