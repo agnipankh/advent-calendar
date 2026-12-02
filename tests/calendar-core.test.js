@@ -357,11 +357,11 @@ describe("messages", () => {
   test("locked message gives the date and the wait", () => {
     assert.equal(
       core.lockedMessage({ day: 12, today: on(2026, 12, 9) }),
-      "Opens on 12 December, 3 sleeps to go"
+      "Opens on December 12, 3 sleeps to go"
     );
     assert.equal(
       core.lockedMessage({ day: 10, today: on(2026, 12, 9) }),
-      "Opens on 10 December, 1 sleep to go"
+      "Opens on December 10, 1 sleep to go"
     );
   });
   test("card kicker counts down to Christmas", () => {
@@ -372,9 +372,17 @@ describe("messages", () => {
   });
   test("accessible label states the day and what will happen", () => {
     const today = on(2026, 12, 9);
-    assert.equal(core.dayLabel({ day: 12, status: "locked", today }), "12 December, locked. Opens in 3 sleeps");
-    assert.equal(core.dayLabel({ day: 9, status: "available", today }), "9 December, ready to open");
-    assert.equal(core.dayLabel({ day: 2, status: "opened", today }), "2 December, opened. Show again");
+    assert.equal(core.dayLabel({ day: 12, status: "locked", today }), "December 12, locked. Opens in 3 sleeps");
+    assert.equal(core.dayLabel({ day: 9, status: "available", today }), "December 9, ready to open");
+    assert.equal(core.dayLabel({ day: 2, status: "opened", today }), "December 2, opened. Show again");
+  });
+  test("the preview notice gives the date in US order", () => {
+    assert.equal(core.previewNotice({ previewAll: false, today: on(2026, 12, 9) }), "Preview: December 9, 2026");
+    assert.equal(core.previewNotice({ previewAll: true, today: on(2026, 12, 9) }), "Preview: every day open");
+  });
+  test("an activity that needs a grown-up says so in its heading", () => {
+    assert.equal(core.tryLabel({ adultHelp: true }), "Try this with a grown-up");
+    assert.equal(core.tryLabel({ adultHelp: false }), "Try this today");
   });
 });
 

@@ -8,6 +8,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const words = (text) => text.trim().split(/\s+/).length;
+const sentences = (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean);
+const longestSentence = (text) => Math.max(...sentences(text).map(words));
+
+/* The cards are written for children of about 7 to 9 to read alone. */
+const LONGEST_SENTENCE = 18;
+/* Activities with a flame, a blade, hot water or wheels need a grown-up. */
+const NEEDS_A_GROWN_UP = /\b(candles?|flames?|fire|match(es)?|carv\w*|cutting|knife|knives|oven|stove|bak(e|ing)|bath|shower|skat\w*|bike)\b/i;
+const BRITISH = /\b(colour\w*|neighbour\w*|favourite\w*|cosy|pyjamas|grey|centre|theatre|practise\w*|sweet-maker|mum|whilst|St(?= [A-Z]))\b/g;
+const BRITISH_ONLY = (text) => text.match(BRITISH) || [];
+const DAY_BEFORE_MONTH = /\b\d{1,2} (January|December)\b/;
 const inRepository = (file) => path.join(__dirname, "..", file);
 
 describe("calendar content", () => {
@@ -29,6 +39,34 @@ describe("calendar content", () => {
     });
   });
 
+  content.days.forEach((entry) => {
+    const shown = `${entry.title} ${entry.place} ${entry.story} ${entry.tryThis} ${entry.imageAlt}`;
+    test(`day ${entry.day} is easy for a young reader`, () => {
+      assert.ok(longestSentence(entry.story) <= LONGEST_SENTENCE, `story sentence of ${longestSentence(entry.story)} words`);
+      assert.ok(longestSentence(entry.tryThis) <= LONGEST_SENTENCE, `activity sentence of ${longestSentence(entry.tryThis)} words`);
+    });
+    test(`day ${entry.day} uses US spelling and date order`, () => {
+      assert.deepEqual(BRITISH_ONLY(shown), []);
+      assert.doesNotMatch(shown, DAY_BEFORE_MONTH);
+    });
+    test(`day ${entry.day} asks for a grown-up when its activity needs one`, () => {
+      assert.equal(typeof entry.adultHelp, "boolean", "adultHelp is true or false");
+      if (NEEDS_A_GROWN_UP.test(entry.tryThis)) assert.equal(entry.adultHelp, true, "activity has a hazard but adultHelp is false");
+      if (entry.adultHelp) assert.match(entry.tryThis, /grown-up/, "adultHelp is true but the activity does not name a grown-up");
+    });
+    test(`day ${entry.day} describes its painting for people who cannot see it`, () => {
+      assert.equal(typeof entry.imageAlt, "string", "imageAlt is missing");
+      assert.ok(words(entry.imageAlt) >= 5 && words(entry.imageAlt) <= 25, `description has ${words(entry.imageAlt)} words`);
+      assert.doesNotMatch(entry.imageAlt, /[<>\n]/);
+    });
+  });
+
+  test("an activity that points at the sun warns not to look at it", () => {
+    content.days
+      .filter((entry) => /\bsun(set|rise)?\b/i.test(entry.tryThis))
+      .forEach((entry) => assert.match(entry.tryThis, /never look/i, `day ${entry.day}`));
+  });
+
   test("every card painting that a day names is present", () => {
     const missing = content.days
       .filter((entry) => entry.cardImage && !fs.existsSync(inRepository(entry.cardImage)))
@@ -42,6 +80,17 @@ describe("calendar content", () => {
       {}
     );
     assert.ok(Object.values(counts).every((count) => count <= 2));
+  });
+});
+
+describe("page text", () => {
+  const page = fs.readFileSync(inRepository("index.html"), "utf8");
+
+  test("dates on the page are in US order", () => {
+    assert.doesNotMatch(page, DAY_BEFORE_MONTH);
+  });
+  test("the card text file carries a version, so edited text is not served stale", () => {
+    assert.match(page, /src="assets\/advent-days-data\.js\?v=\d+"/);
   });
 });
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="An interactive Christmas advent calendar. Open one ornament each day from 1 December to discover a tradition from around the world." />
+  <meta name="description" content="An interactive Christmas advent calendar. Open one ornament each day from December 1 to discover a tradition from around the world." />
   <meta name="theme-color" content="#06141c" />
   <meta name="color-scheme" content="dark" />
   <title>Christmas Advent Calendar</title>
@@ -73,7 +73,7 @@
         <p class="card-place" id="card-place"></p>
         <p class="card-story" id="card-story"></p>
         <div class="card-try">
-          <p class="card-try-label">Try this today</p>
+          <p class="card-try-label" id="card-try-label">Try this today</p>
           <p class="card-try-text" id="card-try"></p>
         </div>
         <button class="card-continue" id="card-continue" type="button">Back to the tree</button>
@@ -87,13 +87,13 @@
       <div class="card-text">
         <p class="card-kicker">A little guide</p>
         <h2 class="card-title" id="guide-title">One ornament a day</h2>
-        <p class="card-story">Each ornament holds a Christmas tradition from somewhere in the world, and something small to try that day.</p>
+        <p class="card-story">Each ornament holds a Christmas tradition from somewhere in the world. It also has something small to try that day.</p>
         <ul class="guide-list">
-          <li><strong>A new ornament lights up each morning</strong> from 1 December. Clear glass ones are still waiting. The star at the top is for Christmas Day.</li>
-          <li><strong>Missed a day?</strong> Earlier ornaments stay open, and you can revisit any you have opened.</li>
+          <li><strong>A new ornament lights up each morning</strong>, starting December 1. Clear glass ones are not ready yet. The star at the top is for Christmas Day.</li>
+          <li><strong>Missed a day?</strong> Older ornaments stay open. You can look again at any you have opened.</li>
           <li><strong>Watch the tree.</strong> More lights come on with every ornament you open.</li>
-          <li><strong>Watch the snow.</strong> It settles on the ornaments. Tap one to shake it off.</li>
-          <li><strong>Look at the moon.</strong> It shows tonight's real phase.</li>
+          <li><strong>Watch the snow.</strong> It lands on the ornaments. Tap one to shake it off.</li>
+          <li><strong>Look at the moon.</strong> It has the same shape as the real moon tonight.</li>
         </ul>
         <button class="card-continue" id="guide-continue" type="button">Back to the tree</button>
       </div>
@@ -104,9 +104,9 @@
     <p class="noscript">This calendar needs JavaScript to open its ornaments.</p>
   </noscript>
 
-  <script src="assets/advent-days-data.js"></script>
-  <script src="src/calendar-core.js?v=13"></script>
+  <script src="assets/advent-days-data.js?v=2"></script>
+  <script src="src/calendar-core.js?v=15"></script>
   <script src="src/scene.js?v=11"></script>
-  <script src="src/app.js?v=17"></script>
+  <script src="src/app.js?v=19"></script>
 </body>
 </html>

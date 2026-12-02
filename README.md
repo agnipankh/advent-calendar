@@ -62,12 +62,16 @@ Each entry in `assets/advent-days-data.js` has these fields:
 | `title` | Card heading, up to 32 characters. |
 | `emoji` | One emoji, shown in the card header. |
 | `place` | Country or region. |
-| `story` | 35 to 65 words. |
+| `story` | 35 to 65 words, with no sentence longer than 18 words. |
 | `tryThis` | One activity, 8 to 22 words. |
+| `adultHelp` | `true` when the activity needs a grown-up: a flame, a blade, hot water or wheels. The activity must then say "grown-up", and the card heads it "Try this with a grown-up". |
 | `cardImage` | Path to the painting at the top of the card. Without one, or if it fails to load, the card shows the emoji. |
+| `imageAlt` | What the painting shows, in 5 to 25 words, for people who cannot see it. |
+
+The text is written in US English for a child of about 7 to 9 to read alone. Dates are written month first ("December 5").
 
 The card paintings were generated from the prompts in `docs/card-art-prompts.md`. The full-size originals are large and are not kept in git; `tools/prepare_cards.py` makes the web-sized copies in `assets/images/cards/`.
 
-Run `npm test` after editing. The content test checks every entry against these limits.
+Run `npm test` after editing. The content test checks every entry against these limits, and fails if an activity mentions a hazard without `adultHelp`, or mentions the sun without a warning not to look at it. Then raise the number after `advent-days-data.js?v=` in `index.html`, so browsers fetch the new text.
 
 To rearrange the days on the tree, change `LAYOUT_SEED` in `src/app.js`.
