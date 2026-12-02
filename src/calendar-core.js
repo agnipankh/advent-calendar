@@ -469,7 +469,7 @@
   };
 
   const lockedMessage = ({ day, today }) =>
-    `Opens on ${day} December, ${sleeps(sleepsUntilDay({ day, today }))} to go`;
+    `Opens on December ${day}, ${sleeps(sleepsUntilDay({ day, today }))} to go`;
 
   const cardKicker = (day) => {
     if (day === CHRISTMAS_DAY) return "Christmas Day";
@@ -477,11 +477,18 @@
     return `${CHRISTMAS_DAY - day} days to Christmas`;
   };
 
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  const previewNotice = ({ previewAll, today }) =>
+    previewAll ? "Preview: every day open" : `Preview: ${MONTHS[today.month - 1]} ${today.day}, ${today.year}`;
+
+  const tryLabel = ({ adultHelp }) => (adultHelp ? "Try this with a grown-up" : "Try this today");
+
   const dayLabel = ({ day, status, today }) => {
     if (status === "locked") {
-      return `${day} December, locked. Opens in ${sleeps(sleepsUntilDay({ day, today }))}`;
+      return `December ${day}, locked. Opens in ${sleeps(sleepsUntilDay({ day, today }))}`;
     }
-    return status === "opened" ? `${day} December, opened. Show again` : `${day} December, ready to open`;
+    return status === "opened" ? `December ${day}, opened. Show again` : `December ${day}, ready to open`;
   };
 
   return {
@@ -519,6 +526,8 @@
     plaqueText,
     lockedMessage,
     cardKicker,
-    dayLabel
+    dayLabel,
+    previewNotice,
+    tryLabel
   };
 });

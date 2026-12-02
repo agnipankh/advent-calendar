@@ -11,7 +11,6 @@
   const ART_PATH = "assets/images/ornaments";
   const BACKGROUND_SRC = "assets/images/background.jpg";
   const RIBBON_SRC = "assets/images/ui/banner.png";
-  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const SOUND_KEY = "advent-calendar:sound";
   const OPEN_DELAY_MS = 450;
   const TOAST_MS = 3600;
@@ -73,6 +72,7 @@
     cardTitle: byId("card-title"),
     cardPlace: byId("card-place"),
     cardStory: byId("card-story"),
+    cardTryLabel: byId("card-try-label"),
     cardTry: byId("card-try")
   };
 
@@ -283,9 +283,7 @@
   const renderPreviewNotice = () => {
     const { today, previewAll, isPreview } = app.clock;
     elements.previewNotice.hidden = !isPreview;
-    elements.previewText.textContent = previewAll
-      ? "Preview: every day open"
-      : `Preview: ${today.day} ${MONTHS[today.month - 1]} ${today.year}`;
+    elements.previewText.textContent = core.previewNotice({ previewAll, today });
   };
 
   /* How far this device's clock is ahead of UTC on the evening of a day. */
@@ -335,12 +333,14 @@
     app.lastOpener = opener;
     elements.cardHero.classList.remove("has-image");
     elements.cardImage.removeAttribute("src");
+    elements.cardImage.alt = entry.imageAlt || "";
     if (entry.cardImage) elements.cardImage.src = entry.cardImage;
     elements.cardEmoji.textContent = entry.emoji;
     elements.cardKicker.textContent = core.cardKicker(day);
     elements.cardTitle.textContent = entry.title;
     elements.cardPlace.textContent = entry.place;
     elements.cardStory.textContent = entry.story;
+    elements.cardTryLabel.textContent = core.tryLabel(entry);
     elements.cardTry.textContent = entry.tryThis;
     if (!elements.card.open) elements.card.showModal();
   };
