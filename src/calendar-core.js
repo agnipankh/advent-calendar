@@ -444,10 +444,11 @@
 
      - Browsers put audio to sleep ("suspended") until the page is touched,
        and iOS pauses it ("interrupted") during a call. Both can be woken.
-     - On an iPhone, audio made before the page was hidden (phone locked,
-       another app or tab opened) can stay silent afterwards while still
-       reporting that it is running; restarting Safari cured it. So audio
-       is renewed after the page has been hidden, whatever it reports. */
+     - On an iPhone the calendar went silent until Safari was restarted.
+       The cause is not confirmed. The suspicion is that audio made before
+       the page was hidden (phone locked, another app or tab opened) stays
+       silent afterwards, so audio is renewed after the page has been
+       hidden, whatever state it reports. */
   const AUDIO_ASLEEP = ["suspended", "interrupted"];
 
   const audioStep = ({ state, hiddenSinceMade }) => {
