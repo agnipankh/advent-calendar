@@ -417,6 +417,25 @@
 
   /* The sound a press on a day makes: a low tone if it is still locked, a
      chime if it opens, whether for the first time or again. */
+  /* Street-lamp light, from 0 (as painted) to 1 (brightest). The flame is
+     three slow waves of different lengths added together, which never
+     quite repeat, so it wavers like a gas flame without flashing. `phase`
+     (0 to 1) keeps one lamp out of step with another.
+
+     Product choices: each wave's length in seconds and its share of the
+     flame's range. The shares add up to 1. */
+  const LAMP_WAVES = [
+    { seconds: 5.3, share: 0.44, stagger: 1 },
+    { seconds: 1.9, share: 0.32, stagger: 2.1 },
+    { seconds: 0.83, share: 0.24, stagger: 3.3 }
+  ];
+
+  const lampGlow = ({ seconds, phase }) =>
+    LAMP_WAVES.reduce(
+      (glow, wave) => glow + (wave.share / 2) * Math.sin(TURN * (seconds / wave.seconds + phase * wave.stagger)),
+      0.5
+    );
+
   const pressSound = (status) => (status === "locked" ? "locked" : "chime");
 
   const sleeps = (count) => `${count} ${count === 1 ? "sleep" : "sleeps"}`;
@@ -476,6 +495,7 @@
     smokeFreedom,
     smokeSway,
     smokeLayers,
+    lampGlow,
     pressSound,
     plaqueText,
     lockedMessage,

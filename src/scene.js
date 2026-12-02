@@ -3,7 +3,8 @@
 
    Depth order, back to front:
      main canvas  : the background painting if one loads, with its chimney
-                    smoke set moving, otherwise a code-drawn sky, moon,
+                    smoke moving and its street lamps wavering, otherwise a
+                    code-drawn sky, moon,
                     hills, village and tree; then far
                     snowfall (hidden where the tree stands, so it passes
                     behind it), star glow and fairy lights
@@ -77,6 +78,17 @@
      fraction of the stage width, lift as a fraction of its height. The
      smoke is redrawn in slices `slice` canvas pixels tall. */
   const SMOKE_REACH = { sway: 0.006, lift: 0.014, slice: 2 };
+  /* The two street lamps in the background painting: the middle of each
+     lantern, the reach of its glass and of the warm light around it. x and y
+     are fractions of the stage; glass and halo are fractions of its width. */
+  const PAINTED_LAMPS = [
+    { x: 0.0684, y: 0.5111, glass: 0.05, halo: 0.13, phase: 0 },
+    { x: 0.9668, y: 0.5371, glass: 0.046, halo: 0.12, phase: 0.41 }
+  ];
+  /* How much a lamp at its brightest adds: `glass` is the share of the
+     painted lantern's own light added back onto it, `halo` the strength of
+     the warm light around it. */
+  const LAMP_REACH = { glass: 0.3, halo: 0.12 };
   const BULB_COLOURS = ["#ffe6b0", "#ffe6b0", "#ffd27a", "#ff9a9a", "#b9dcff"];
   const MOON = { x: 0.118, y: 0.17, radius: 0.047, thinnestCrescent: 0.07 };
   const HOUSES = [
@@ -197,6 +209,9 @@
     /* The moving copies of the painted chimney smoke, rebuilt for each
        canvas size. */
     const smoke = { plumes: [] };
+    /* The glowing copies of the painted street lamps, rebuilt whenever the
+       background is repainted. */
+    const lamps = { lit: [] };
     const view = {
       width: 0,
       height: 0,
@@ -603,6 +618,60 @@
 
     const paintSmoke = (c, time) => smoke.plumes.forEach((plume) => paintPlume(c, plume, time));
 
+    /* ---------- Street lamps ---------- */
+
+    /* A lamp wavers by adding light to the painting. `glass` is a copy of
+       the painted lantern, faded out towards its edge; added back onto
+       itself it brightens the lit panes and leaves the dark frame alone, so
+       the brushwork shows through. `halo` is a soft warm glow around it. */
+    const fadedDisc = (size, paint) => {
+      const disc = document.createElement("canvas");
+      disc.width = size;
+      disc.height = size;
+      const c = disc.getContext("2d");
+      paint(c);
+      const fade = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      fade.addColorStop(0, "rgba(0, 0, 0, 1)");
+      fade.addColorStop(0.5, "rgba(0, 0, 0, 0.85)");
+      fade.addColorStop(1, "rgba(0, 0, 0, 0)");
+      c.globalCompositeOperation = "destination-in";
+      c.fillStyle = fade;
+      c.fillRect(0, 0, size, size);
+      return disc;
+    };
+
+    const buildLamp = ({ x, y, glass, halo, phase }) => {
+      const glassSize = Math.max(2, Math.round(px(glass) * 2));
+      const haloSize = Math.max(2, Math.round(px(halo) * 2));
+      return {
+        phase,
+        glass: fadedDisc(glassSize, (c) =>
+          c.drawImage(backLayer, px(x) - glassSize / 2, py(y) - glassSize / 2, glassSize, glassSize, 0, 0, glassSize, glassSize)
+        ),
+        glassX: px(x) - glassSize / 2,
+        glassY: py(y) - glassSize / 2,
+        halo: fadedDisc(haloSize, (c) => {
+          c.fillStyle = "#ffb45a";
+          c.fillRect(0, 0, haloSize, haloSize);
+        }),
+        haloX: px(x) - haloSize / 2,
+        haloY: py(y) - haloSize / 2
+      };
+    };
+
+    const paintLamps = (c, time) => {
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      lamps.lit.forEach((lamp) => {
+        const glow = core.lampGlow({ seconds: time, phase: lamp.phase });
+        c.globalAlpha = LAMP_REACH.halo * glow;
+        c.drawImage(lamp.halo, lamp.haloX, lamp.haloY);
+        c.globalAlpha = LAMP_REACH.glass * glow;
+        c.drawImage(lamp.glass, lamp.glassX, lamp.glassY);
+      });
+      c.restore();
+    };
+
     /* ---------- Per-frame painting ---------- */
 
     const paintStars = (c, time) => {
@@ -865,6 +934,7 @@
       if (view.width === 0) return;
       ctx.drawImage(backLayer, 0, 0);
       if (art.image && !reducedMotion) paintSmoke(ctx, time);
+      if (art.image && !reducedMotion) paintLamps(ctx, time);
       if (!art.image) paintStars(ctx, time);
       paintFarSnow(ctx, time);
       paintStarGlow(ctx, time);
@@ -919,6 +989,7 @@
       if (view.width === 0) return;
       paintBackLayer();
       paintTreeLayer();
+      lamps.lit = art.image ? PAINTED_LAMPS.map(buildLamp) : [];
       if (reducedMotion || !loop.running) paintFrame(0);
     };
 

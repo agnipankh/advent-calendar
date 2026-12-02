@@ -28,9 +28,9 @@ A gold notice at the top shows when a preview is active. Days opened during a pr
 
 | File | Role |
 |---|---|
-| `src/calendar-core.js` | All rules as pure functions: season year, unlocking, countdowns, saved progress, ornament layout, moon phase, first-screen reveal, smoke motion, messages. Tested in `tests/`. |
+| `src/calendar-core.js` | All rules as pure functions: season year, unlocking, countdowns, saved progress, ornament layout, moon phase, first-screen reveal, smoke motion, lamp flicker, sounds, messages. Tested in `tests/`. |
 | `src/app.js` | Reads the clock and storage, renders the ornaments and cards, handles input. Holds no rules. |
-| `src/scene.js` | Draws the background painting, then the moon, chimney smoke, tree lights and snowfall over it. If the painting fails to load it draws a simpler scene in code. |
+| `src/scene.js` | Draws the background painting, then the moon, chimney smoke, lamp light, tree lights and snowfall over it. If the painting fails to load it draws a simpler scene in code. |
 | `assets/images/background.jpg` | The oil-style background painting. `docs/background-art-prompt.md` holds the prompt that generated it and `docs/art-source/` the full-size original. |
 | `assets/advent-days-data.js` | The 25 story cards. |
 | `openspec/` | The requirements this site was built against. |
@@ -41,6 +41,7 @@ A gold notice at the top shows when a preview is active. Days opened during a pr
 - **Moon.** The moon shows the real phase for nine in the evening of the date, in the viewer's own time zone. In 2026 it is at last quarter on 1 December, new on 9 December and full on 24 December.
 - **Scene.** Each opened day lights more bulbs on the tree and brightens the star.
 - **Chimney smoke.** The two painted plumes ripple and drift upward. The scene moves the painting's own pixels, so the brushwork is unchanged. `PAINTED_SMOKE` in `src/scene.js` traces each plume and must be redrawn if you replace the painting; `SMOKE` in `src/calendar-core.js` sets the speeds. Reduced-motion mode leaves the smoke still.
+- **Street lamps.** The two painted lamps waver like gas flames. The scene adds the painted lantern's own light back onto it and a soft warm glow around it, so the brushwork shows through. `PAINTED_LAMPS` in `src/scene.js` places each lamp and `LAMP_REACH` sets how bright it gets; `LAMP_WAVES` in `src/calendar-core.js` sets the flicker. Reduced-motion mode leaves the lamps as painted.
 - **First screen.** The scene stays hidden behind its frame until the background, the ribbon and every ornament painting has loaded or failed, then fades in. This stops the code-drawn stand-ins from showing first and being replaced. If the paintings take longer than `ART_WAIT_MS` in `src/calendar-core.js` (4 seconds), the scene is shown with the stand-ins and each painting replaces its stand-in when it arrives.
 - **Layout.** Ornament positions are fitted to the tree in the painting. If you replace the painting, adjust `TREE` in `src/calendar-core.js` to match the new tree.
   - Ornaments are placed as blue noise: scattered at random over the tree's boughs (`TREE.boughs`), then spread until each sits in the middle of its own patch of tree (Lloyd's method, as used for stippling). The result is irregular but has no clumps or bare patches.

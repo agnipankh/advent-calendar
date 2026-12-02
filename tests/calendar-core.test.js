@@ -499,3 +499,36 @@ describe("sounds", () => {
     assert.equal(core.pressSound("locked"), "locked");
   });
 });
+
+describe("lamp light", () => {
+  const overAMinute = range(0, 1800).map((frame) => frame / 30);
+  const glowAt = (seconds, phase = 0) => core.lampGlow({ seconds, phase });
+
+  test("the glow stays between its dimmest and its brightest", () => {
+    overAMinute.forEach((seconds) => {
+      const glow = glowAt(seconds);
+      assert.ok(glow >= 0 && glow <= 1, `glow ${glow} at ${seconds}s`);
+    });
+  });
+  test("the flame uses most of its range within a minute", () => {
+    const glows = overAMinute.map((seconds) => glowAt(seconds));
+    assert.ok(Math.max(...glows) > 0.85, `brightest ${Math.max(...glows)}`);
+    assert.ok(Math.min(...glows) < 0.15, `dimmest ${Math.min(...glows)}`);
+  });
+  test("the flame is never still for as long as two seconds", () => {
+    range(0, 58).forEach((start) => {
+      const glows = range(0, 60).map((frame) => glowAt(start + frame / 30));
+      assert.ok(Math.max(...glows) - Math.min(...glows) > 0.1, `still from ${start}s`);
+    });
+  });
+  test("the light wavers gently and never flashes", () => {
+    overAMinute.slice(1).forEach((seconds, index) => {
+      const step = Math.abs(glowAt(seconds) - glowAt(overAMinute[index]));
+      assert.ok(step < 0.08, `jumped ${step} at ${seconds}s`);
+    });
+  });
+  test("two lamps do not waver in step", () => {
+    const together = overAMinute.filter((seconds) => Math.abs(glowAt(seconds, 0) - glowAt(seconds, 0.41)) < 0.02);
+    assert.ok(together.length < overAMinute.length / 4, `${together.length} of ${overAMinute.length} moments match`);
+  });
+});
