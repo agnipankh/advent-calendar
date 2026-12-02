@@ -385,6 +385,10 @@
       return { shift, weight: 1 - Math.abs(2 * shift - 1) };
     });
 
+  /* The sound a press on a day makes: a low tone if it is still locked, a
+     chime if it opens, whether for the first time or again. */
+  const pressSound = (status) => (status === "locked" ? "locked" : "chime");
+
   const sleeps = (count) => `${count} ${count === 1 ? "sleep" : "sleeps"}`;
 
   const plaqueText = (state) => {
@@ -442,6 +446,7 @@
     smokeFreedom,
     smokeSway,
     smokeLayers,
+    pressSound,
     plaqueText,
     lockedMessage,
     cardKicker,

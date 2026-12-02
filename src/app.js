@@ -146,6 +146,8 @@
 
   const playLocked = () => playTone({ frequency: 190, duration: 0.18, volume: 0.12, type: "triangle" });
 
+  const SOUNDS = { chime: playChime, locked: playLocked };
+
   /* ---------- Rendering ---------- */
 
   const statusOf = (day) =>
@@ -336,10 +338,10 @@
     refreshClock();
     const status = statusOf(day);
     scene.shake(day);
+    SOUNDS[core.pressSound(status)]();
     if (status === "locked") {
       replayAnimation(button, "is-refused");
       showToast(core.lockedMessage({ day, today: app.clock.today }));
-      playLocked();
       return;
     }
     clearTimeout(app.cardTimer);
@@ -350,7 +352,6 @@
     rememberOpened(day);
     render();
     replayAnimation(button, "is-opening");
-    playChime();
     app.cardTimer = setTimeout(() => showCard(day, button), reducedMotion ? 0 : OPEN_DELAY_MS);
   };
 

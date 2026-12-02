@@ -450,3 +450,15 @@ describe("chimney smoke", () => {
     });
   });
 });
+
+describe("sounds", () => {
+  test("opening a day for the first time chimes", () => {
+    assert.equal(core.pressSound("available"), "chime");
+  });
+  test("looking at an opened day again chimes too", () => {
+    assert.equal(core.pressSound("opened"), "chime");
+  });
+  test("a locked day answers with the locked tone", () => {
+    assert.equal(core.pressSound("locked"), "locked");
+  });
+});
