@@ -269,6 +269,39 @@
 
   const sceneRevealed = ({ awaited, timedOut }) => timedOut === true || awaited.length === 0;
 
+  /* Chimney smoke. The scene moves the painted smoke itself, so these rules
+     only say how far each part of a plume is from where it was painted.
+     `rise` runs from 0 where smoke leaves the chimney to 1 at the plume's
+     top; `phase` (0 to 1) keeps one chimney out of step with another.
+
+     Product choices: how long one ripple takes to pass a point, how many
+     ripples a plume holds, how long a wisp takes to drift its full lift,
+     and how far up the plume stays rooted to the chimney. */
+  const SMOKE = { swaySeconds: 7, ripples: 1.25, liftSeconds: 6, rooted: 0.4 };
+  const TURN = Math.PI * 2;
+
+  const fraction = (value) => value - Math.floor(value);
+
+  /* 0 at the chimney, easing up to 1 once the smoke is clear of it. */
+  const smokeFreedom = (rise) => {
+    const along = clamp(rise / SMOKE.rooted, 0, 1);
+    return along * along * (3 - 2 * along);
+  };
+
+  /* Sideways sway, from -1 to 1 of its full reach. Ripples move upward. */
+  const smokeSway = ({ rise, seconds, phase }) =>
+    smokeFreedom(rise) * Math.sin(TURN * (rise * SMOKE.ripples - seconds / SMOKE.swaySeconds + phase));
+
+  /* Rising is shown as two copies of the plume, half a cycle apart. Each
+     drifts upward as `shift` goes from 0 to 1, is at full strength halfway,
+     and has faded out by the time it starts again, so the restart is never
+     seen and the smoke seems to rise without end. */
+  const smokeLayers = ({ seconds, phase }) =>
+    [0, 0.5].map((offset) => {
+      const shift = fraction(seconds / SMOKE.liftSeconds + phase + offset);
+      return { shift, weight: 1 - Math.abs(2 * shift - 1) };
+    });
+
   const sleeps = (count) => `${count} ${count === 1 ? "sleep" : "sleeps"}`;
 
   const plaqueText = (state) => {
@@ -323,6 +356,9 @@
     awaitArt,
     artSettled,
     sceneRevealed,
+    smokeFreedom,
+    smokeSway,
+    smokeLayers,
     plaqueText,
     lockedMessage,
     cardKicker,

@@ -365,3 +365,67 @@ describe("first-screen paintings", () => {
     assert.ok(core.ART_WAIT_MS >= 2000 && core.ART_WAIT_MS <= 8000, `limit is ${core.ART_WAIT_MS}ms`);
   });
 });
+
+describe("chimney smoke", () => {
+  const heights = range(0, 20).map((step) => step / 20);
+  const moments = range(0, 60).map((step) => step * 0.37);
+  const crestAt = (seconds) =>
+    heights
+      .filter((rise) => rise >= 0.4)
+      .reduce((best, rise) =>
+        core.smokeSway({ rise, seconds, phase: 0 }) > core.smokeSway({ rise: best, seconds, phase: 0 }) ? rise : best
+      );
+
+  test("smoke stays attached where it leaves the chimney", () => {
+    assert.equal(core.smokeFreedom(0), 0);
+    moments.forEach((seconds) => assert.equal(Math.abs(core.smokeSway({ rise: 0, seconds, phase: 0.3 })), 0));
+  });
+  test("smoke moves more freely the higher it has risen", () => {
+    heights.slice(1).forEach((rise, index) => {
+      assert.ok(core.smokeFreedom(rise) >= core.smokeFreedom(heights[index]), `freedom falls at ${rise}`);
+    });
+    assert.equal(core.smokeFreedom(1), 1);
+  });
+  test("sway never exceeds its full reach", () => {
+    heights.forEach((rise) =>
+      moments.forEach((seconds) => {
+        assert.ok(Math.abs(core.smokeSway({ rise, seconds, phase: 0 })) <= 1);
+      })
+    );
+  });
+  test("ripples travel up the plume", () => {
+    const start = moments.find((seconds) => crestAt(seconds) >= 0.5 && crestAt(seconds) <= 0.7);
+    assert.ok(crestAt(start + 0.5) > crestAt(start), `crest went from ${crestAt(start)} to ${crestAt(start + 0.5)}`);
+  });
+  test("two chimneys do not sway in step", () => {
+    assert.notEqual(
+      core.smokeSway({ rise: 0.8, seconds: 3, phase: 0 }),
+      core.smokeSway({ rise: 0.8, seconds: 3, phase: 0.37 })
+    );
+  });
+  test("the two rising layers always add up to one whole plume", () => {
+    moments.forEach((seconds) => {
+      const layers = core.smokeLayers({ seconds, phase: 0.37 });
+      assert.equal(layers.length, 2);
+      assert.ok(Math.abs(layers[0].weight + layers[1].weight - 1) < 1e-9, `weights at ${seconds}s`);
+      layers.forEach((layer) => assert.ok(layer.shift >= 0 && layer.shift < 1 && layer.weight >= 0));
+    });
+  });
+  test("a layer cannot be seen at the moment it starts again from the chimney", () => {
+    range(0, 400).forEach((step) => {
+      core.smokeLayers({ seconds: step * 0.05, phase: 0 }).forEach((layer) => {
+        if (layer.shift < 0.02 || layer.shift > 0.98) assert.ok(layer.weight < 0.05, `weight ${layer.weight}`);
+      });
+    });
+  });
+  test("smoke only ever rises", () => {
+    range(0, 400).forEach((step) => {
+      const now = core.smokeLayers({ seconds: step * 0.05, phase: 0 });
+      const soon = core.smokeLayers({ seconds: step * 0.05 + 0.05, phase: 0 });
+      now.forEach((layer, index) => {
+        const restarted = soon[index].shift < layer.shift;
+        assert.ok(soon[index].shift > layer.shift || (restarted && layer.shift > 0.9), `layer ${index} fell at step ${step}`);
+      });
+    });
+  });
+});
