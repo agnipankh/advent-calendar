@@ -51,7 +51,9 @@
     toastTimer: 0,
     cardTimer: 0,
     audio: null,
-    audioHidden: false
+    audioHidden: false,
+    audioUsedAt: 0,
+    audioMade: 0
   };
 
   const elements = {
@@ -117,28 +119,38 @@
 
   /* ---------- Sound: two small synthesised tones, no audio files ---------- */
 
-  const audioStep = () => core.audioStep({ state: app.audio.state, hiddenSinceMade: app.audioHidden });
+  const CHIME_NOTES = [
+    { frequency: 1046.5, duration: 1.6, volume: 0.16, type: "sine" },
+    { frequency: 1568, duration: 1.1, volume: 0.08, type: "sine" },
+    { frequency: 2093, duration: 0.7, volume: 0.04, type: "sine" }
+  ];
+  const LOCKED_NOTES = [{ frequency: 190, duration: 0.18, volume: 0.12, type: "triangle" }];
 
   const renewAudio = (Context) => {
     if (app.audio && app.audio.state !== "closed") app.audio.close().catch(() => {});
     app.audio = new Context();
     app.audioHidden = false;
+    app.audioMade += 1;
   };
 
   /* Every sound is played from inside a press, the only time a browser
      allows audio to be started or woken. Notes queued while it wakes play
      as soon as it does. */
-  const audioContext = () => {
+  const readyAudio = () => {
     const Context = root.AudioContext || root.webkitAudioContext;
-    if (!Context) return null;
-    if (!app.audio || audioStep() === "renew") renewAudio(Context);
-    if (audioStep() === "wake") app.audio.resume().catch(() => {});
+    if (!app.soundOn || !Context) return null;
+    const found = app.audio
+      ? { state: app.audio.state, hiddenSinceMade: app.audioHidden, idleSeconds: (Date.now() - app.audioUsedAt) / 1000 }
+      : { state: null, hiddenSinceMade: false, idleSeconds: null };
+    const step = app.audio ? core.audioStep(found) : "renew";
+    if (step === "renew") renewAudio(Context);
+    if (core.audioStep({ state: app.audio.state, hiddenSinceMade: false }) === "wake") app.audio.resume().catch(() => {});
+    app.audioUsedAt = Date.now();
+    reportPress({ step, ...found });
     return app.audio;
   };
 
-  const playTone = ({ frequency, duration, volume, type }) => {
-    const context = app.soundOn ? audioContext() : null;
-    if (!context) return;
+  const playTone = (context, { frequency, duration, volume, type }) => {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     const now = context.currentTime;
@@ -151,16 +163,58 @@
     oscillator.stop(now + duration);
   };
 
-  const playChime = () =>
-    [
-      { frequency: 1046.5, duration: 1.6, volume: 0.16, type: "sine" },
-      { frequency: 1568, duration: 1.1, volume: 0.08, type: "sine" },
-      { frequency: 2093, duration: 0.7, volume: 0.04, type: "sine" }
-    ].forEach(playTone);
+  const playNotes = (notes) => {
+    const context = readyAudio();
+    if (context) notes.forEach((note) => playTone(context, note));
+  };
 
-  const playLocked = () => playTone({ frequency: 190, duration: 0.18, volume: 0.12, type: "triangle" });
+  const playChime = () => playNotes(CHIME_NOTES);
+  const playLocked = () => playNotes(LOCKED_NOTES);
 
   const SOUNDS = { chime: playChime, locked: playLocked };
+
+  /* ---------- Audio readout, shown with ?audio=show, for finding faults on a phone ---------- */
+
+  const READOUT_SETTLE_MS = 600;
+
+  const readout = core.audioReadoutWanted(root.location.search)
+    ? { panel: document.body.appendChild(document.createElement("pre")), press: null, mark: null }
+    : null;
+
+  const scriptVersions = () =>
+    Array.from(document.scripts)
+      .map((script) => script.src.split("/").pop())
+      .filter((name) => name.includes("?v="))
+      .join(" ");
+
+  const outputNow = () =>
+    app.audio && readout.mark
+      ? {
+          state: app.audio.state,
+          clockSeconds: app.audio.currentTime - readout.mark.clock,
+          wallSeconds: (Date.now() - readout.mark.wall) / 1000
+        }
+      : null;
+
+  const renderReadout = () => {
+    if (!readout) return;
+    readout.panel.textContent = core
+      .audioReadout({ scripts: scriptVersions(), soundOn: app.soundOn, made: app.audioMade, press: readout.press, now: outputNow() })
+      .join("\n");
+  };
+
+  const reportPress = (press) => {
+    if (!readout) return;
+    readout.press = press;
+    readout.mark = { clock: app.audio.currentTime, wall: Date.now() };
+    renderReadout();
+    setTimeout(renderReadout, READOUT_SETTLE_MS);
+  };
+
+  if (readout) {
+    readout.panel.className = "audio-readout";
+    renderReadout();
+  }
 
   /* ---------- Rendering ---------- */
 
@@ -417,12 +471,14 @@
     storage.write(SOUND_KEY, app.soundOn ? "on" : "off");
     renderSound();
     if (app.soundOn) playChime();
+    renderReadout();
   });
 
   setInterval(refreshClock, CLOCK_CHECK_MS);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) app.audioHidden = true;
     else refreshClock();
+    renderReadout();
   });
 
   render();

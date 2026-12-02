@@ -658,6 +658,21 @@ body {
   outline-offset: 2px;
 }
 
+.audio-readout {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 6px 8px;
+  max-width: 100vw;
+  white-space: pre-wrap;
+  font: 12px/1.4 ui-monospace, Menlo, monospace;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.82);
+  pointer-events: none;
+}
+
 .sound-off { display: none; }
 #sound-button[aria-pressed="false"] .sound-waves { display: none; }
 #sound-button[aria-pressed="false"] .sound-off { display: block; }

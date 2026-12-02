@@ -513,6 +513,53 @@ describe("sounds", () => {
   test("a closed audio output is replaced", () => {
     assert.equal(core.audioStep({ state: "closed", hiddenSinceMade: false }), "renew");
   });
+  test("an audio output is kept while its last sound may still be ringing", () => {
+    assert.equal(core.audioStep({ state: "running", hiddenSinceMade: false, idleSeconds: 0 }), "play");
+    assert.equal(core.audioStep({ state: "running", hiddenSinceMade: false, idleSeconds: 1.6 }), "play");
+    assert.equal(core.audioStep({ state: "suspended", hiddenSinceMade: false, idleSeconds: 1.6 }), "wake");
+  });
+  test("an audio output left idle is replaced, as a reload would replace it", () => {
+    ["running", "suspended", "interrupted"].forEach((state) => {
+      assert.equal(core.audioStep({ state, hiddenSinceMade: false, idleSeconds: 5 }), "renew", state);
+    });
+  });
+});
+
+describe("audio readout", () => {
+  test("the readout is shown only when the address asks for it", () => {
+    assert.equal(core.audioReadoutWanted("?audio=show"), true);
+    assert.equal(core.audioReadoutWanted("?date=2026-12-09&audio=show"), true);
+    assert.equal(core.audioReadoutWanted(""), false);
+    assert.equal(core.audioReadoutWanted("?audio=hide"), false);
+    assert.equal(core.audioReadoutWanted("?preview=all"), false);
+  });
+  test("before any press the readout says so", () => {
+    const lines = core.audioReadout({ scripts: "core v13 app v17", soundOn: true, made: 0, press: null, now: null });
+    assert.deepEqual(lines, ["scripts core v13 app v17", "sound on, outputs made 0", "no press yet", "output: none"]);
+  });
+  test("the first press reports that there was no output to reuse", () => {
+    const lines = core.audioReadout({
+      scripts: "core v13 app v17",
+      soundOn: true,
+      made: 1,
+      press: { step: "renew", state: null, hiddenSinceMade: false, idleSeconds: null },
+      now: { state: "running", clockSeconds: 0.58, wallSeconds: 0.6 }
+    });
+    assert.equal(lines[2], "last press: renew (no output before)");
+    assert.equal(lines[3], "output: running, clock moved 0.58s in 0.60s");
+  });
+  test("a later press reports what it found and what it did", () => {
+    const lines = core.audioReadout({
+      scripts: "core v13 app v17",
+      soundOn: false,
+      made: 3,
+      press: { step: "renew", state: "running", hiddenSinceMade: true, idleSeconds: 12.34 },
+      now: { state: "running", clockSeconds: 0, wallSeconds: 0.61 }
+    });
+    assert.equal(lines[1], "sound off, outputs made 3");
+    assert.equal(lines[2], "last press: renew (found running, hidden yes, idle 12.3s)");
+    assert.equal(lines[3], "output: running, clock moved 0.00s in 0.61s");
+  });
 });
 
 describe("lamp light", () => {

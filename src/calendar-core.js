@@ -448,13 +448,49 @@
        The cause is not confirmed. The suspicion is that audio made before
        the page was hidden (phone locked, another app or tab opened) stays
        silent afterwards, so audio is renewed after the page has been
-       hidden, whatever state it reports. */
+       hidden, whatever state it reports.
+     - Reloading the page also cured the silence, and a reload does no
+       more for sound than start new audio. So audio left idle for longer
+       than AUDIO_REST_SECONDS is renewed too. The rest is longer than the
+       chime rings, so a press never cuts off the sound before it. */
   const AUDIO_ASLEEP = ["suspended", "interrupted"];
+  const AUDIO_REST_SECONDS = 2;
 
-  const audioStep = ({ state, hiddenSinceMade }) => {
-    if (hiddenSinceMade || state === "closed") return "renew";
+  const audioStep = ({ state, hiddenSinceMade, idleSeconds = 0 }) => {
+    if (hiddenSinceMade || state === "closed" || idleSeconds > AUDIO_REST_SECONDS) return "renew";
     return AUDIO_ASLEEP.includes(state) ? "wake" : "play";
   };
+
+  /* A readout of the audio output for finding faults on a phone, shown
+     when the address ends in ?audio=show.
+
+     - `press` is what the last press found and did: the step taken, the
+       output's state before it, whether the page had been hidden and how
+       long the output had been idle. state is null when there was no
+       output yet.
+     - `now` is the output a moment later: its state and how far its own
+       clock moved in that stretch of real time. A clock that has not
+       moved means no sound is coming out. */
+  const audioReadoutWanted = (search) => new URLSearchParams(search).get("audio") === "show";
+
+  const pressLine = (press) => {
+    if (!press) return "no press yet";
+    if (press.state === null) return `last press: ${press.step} (no output before)`;
+    const hidden = press.hiddenSinceMade ? "yes" : "no";
+    return `last press: ${press.step} (found ${press.state}, hidden ${hidden}, idle ${press.idleSeconds.toFixed(1)}s)`;
+  };
+
+  const outputLine = (now) =>
+    now
+      ? `output: ${now.state}, clock moved ${now.clockSeconds.toFixed(2)}s in ${now.wallSeconds.toFixed(2)}s`
+      : "output: none";
+
+  const audioReadout = ({ scripts, soundOn, made, press, now }) => [
+    `scripts ${scripts}`,
+    `sound ${soundOn ? "on" : "off"}, outputs made ${made}`,
+    pressLine(press),
+    outputLine(now)
+  ];
 
   const sleeps = (count) => `${count} ${count === 1 ? "sleep" : "sleeps"}`;
 
@@ -516,6 +552,8 @@
     lampGlow,
     pressSound,
     audioStep,
+    audioReadoutWanted,
+    audioReadout,
     plaqueText,
     lockedMessage,
     cardKicker,
