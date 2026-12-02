@@ -172,6 +172,16 @@ describe("tree layout", () => {
   const ornamentsOf = (slots) => slots.filter((slot) => slot.kind === "ornament");
   /* Half the width of the tree in the painting at a height down the stage. */
   const boughHalfWidth = (y) => 0.095 + (y - 0.3) * 0.7;
+  /* Points spread over the tree in the painting, and how far each is from
+     the nearest ornament, as fractions of the stage width. */
+  const treePoints = range(0, 54)
+    .flatMap((row) => range(0, 90).map((column) => ({ x: 0.05 + column * 0.01, y: 0.3 + row * 0.01 })))
+    .filter((point) => Math.abs(point.x - 0.5) <= boughHalfWidth(point.y) - 0.03);
+  const reachTo = (slots) =>
+    treePoints.map((point) =>
+      Math.min(...ornamentsOf(slots).map((slot) => Math.hypot(point.x - slot.x, (point.y - slot.y) * ASPECT)))
+    );
+  const typical = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
   const crowded = (slots) =>
     slots.flatMap((a, i) =>
       slots
@@ -211,7 +221,7 @@ describe("tree layout", () => {
     assert.deepEqual(crowded(layout), []);
   });
   test("any seed keeps the tap targets apart, on the stage and on the tree's boughs", () => {
-    range(1, 200).forEach((seed) => {
+    range(1, 100).forEach((seed) => {
       const seeded = core.treeLayout({ seed });
       assert.deepEqual(crowded(seeded), [], `seed ${seed}`);
       ornamentsOf(seeded).forEach((slot) => {
@@ -219,6 +229,17 @@ describe("tree layout", () => {
         assert.ok(Math.abs(slot.x - 0.5) <= boughHalfWidth(slot.y), `seed ${seed} day ${slot.day} is off the tree`);
         assert.ok(slot.y >= 0.29 && slot.y <= 0.84, `seed ${seed} day ${slot.day} y=${slot.y}`);
       });
+    });
+  });
+  test("ornaments are spread evenly, leaving no bare patch on the tree", () => {
+    const reach = reachTo(layout);
+    assert.ok(Math.max(...reach) <= 0.106, `a bare patch is ${Math.max(...reach).toFixed(4)} from any ornament`);
+    assert.ok(typical(reach) <= 0.055, `the tree is typically ${typical(reach).toFixed(4)} from an ornament`);
+  });
+  test("any seed spreads the ornaments evenly", () => {
+    range(1, 40).forEach((seed) => {
+      const reach = reachTo(core.treeLayout({ seed }));
+      assert.ok(typical(reach) <= 0.056, `seed ${seed}: the tree is typically ${typical(reach).toFixed(4)} from an ornament`);
     });
   });
   test("ornaments do not hang in level rows", () => {

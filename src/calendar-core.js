@@ -114,12 +114,11 @@
 
   /* Fractions of the 2:3 stage, fitted to the tree in the background
      painting (tip at 20% down, lowest boughs at 87%). The scene painter
-     reads the same values for its lights and its fallback tree.
+     reads the rows for its lights and its fallback tree.
 
-     Ornaments start on the rows, are each nudged by up to `stagger` so the
-     tree does not look like a grid, and are then eased apart until every
-     tap target is clear of the others. `edgeSlack` and `rowSlack` are how
-     far a nudged ornament may sit beyond the ends of the rows. */
+     `boughs` is the outline of the tree where ornaments may hang, as
+     half-widths at heights down the stage. An ornament's centre is kept
+     `inset` inside it and between `highest` and `lowest`. */
   const TREE = {
     star: { x: 0.5, y: 0.2 },
     rows: [
@@ -132,9 +131,17 @@
     ],
     firstRowY: 0.318,
     rowGap: 0.099,
-    stagger: { x: 0.035, y: 0.022 },
-    edgeSlack: 0.01,
-    rowSlack: 0.015,
+    boughs: [
+      { y: 0.275, half: 0.06 },
+      { y: 0.3, half: 0.09 },
+      { y: 0.4, half: 0.16 },
+      { y: 0.5, half: 0.23 },
+      { y: 0.6, half: 0.3 },
+      { y: 0.7, half: 0.37 },
+      { y: 0.8, half: 0.44 },
+      { y: 0.865, half: 0.465 }
+    ],
+    hang: { highest: 0.3, lowest: 0.835, inset: 0.012 },
     /* Product choice: how much smaller the highest ornaments are than the
        lowest, as if the top of the tree were further away. */
     topShrink: 0.1
@@ -147,34 +154,88 @@
   /* A 44px tap target on the narrowest stage (320px), as fractions of the
      stage width. Ornament targets are this wide; the star's is STAR_SIZE. */
   const TAP_TARGET = 44 / 320;
+  const STAR_CLEARANCE = (TAP_TARGET + STAR_SIZE) / 2;
   const CLEARANCE = 0.002;
   const SETTLE_PASSES = 400;
+  /* Ornaments are placed as blue noise: scattered at random over the tree,
+     then spread until each sits in the middle of the patch of tree nearest
+     to it (Lloyd's method, as used for stippling). That keeps the scatter
+     irregular but leaves no clumps or bare patches. `SPREAD_PASSES` rounds
+     of spreading are enough for the pattern to stop changing; `TREE_GRAIN`
+     is the spacing of the points that stand for the tree's surface. */
+  const SPREAD_PASSES = 40;
+  const TREE_GRAIN = 0.016;
+  /* An even scatter sometimes settles into level, mirrored rows, which
+     looks arranged by hand. One counts as arranged if more than
+     `levelLimit` ornaments hang within `level` of the same height, or if
+     reflecting the tree left to right lands each ornament, on average,
+     within `mirrorMiss` of another. Up to `tries` scatters are made to
+     find one that is not. */
+  const ARRANGED = { level: 0.004, levelLimit: 3, mirrorMiss: 0.02, tries: 8 };
 
   const round4 = (value) => Math.round(value * 10000) / 10000;
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const steps = (from, to, step) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, index) => from + index * step);
 
   const lastRowY = TREE.firstRowY + (TREE.rows.length - 1) * TREE.rowGap;
+  const boughsTop = TREE.boughs[0].y;
+  const boughsFoot = TREE.boughs[TREE.boughs.length - 1].y;
 
-  /* Half the width of the rows at a height down the stage. */
-  const rowHalfWidthAt = (y) => {
-    const along = clamp((y - TREE.firstRowY) / TREE.rowGap, 0, TREE.rows.length - 1);
-    const above = Math.min(TREE.rows.length - 2, Math.floor(along));
-    const from = TREE.rows[above].halfWidth;
-    return from + (TREE.rows[above + 1].halfWidth - from) * (along - above);
-  };
-
-  const ontoTree = ({ x, y }) => {
-    const height = clamp(y, TREE.firstRowY - TREE.rowSlack, lastRowY + TREE.rowSlack);
-    const reach = Math.min(rowHalfWidthAt(height) + TREE.edgeSlack, 0.5 - TAP_TARGET / 2 - CLEARANCE);
-    return { x: clamp(x, 0.5 - reach, 0.5 + reach), y: height };
+  /* Half the width of the boughs at a height down the stage. */
+  const boughHalfWidthAt = (y) => {
+    const height = clamp(y, boughsTop, boughsFoot);
+    const below = Math.max(1, TREE.boughs.findIndex((bough) => bough.y >= height));
+    const from = TREE.boughs[below - 1];
+    const to = TREE.boughs[below];
+    return from.half + ((to.half - from.half) * (height - from.y)) / (to.y - from.y);
   };
 
   const apart = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * STAGE_ASPECT);
 
+  /* Points that stand for the surface of the tree, clear of the star. */
+  const treePoints = steps(boughsTop, boughsFoot, TREE_GRAIN / STAGE_ASPECT).flatMap((y) =>
+    steps(0, 1, TREE_GRAIN)
+      .map((x) => ({ x, y }))
+      .filter((point) => Math.abs(point.x - 0.5) <= boughHalfWidthAt(y) && apart(point, TREE.star) >= STAR_CLEARANCE - TREE_GRAIN * 2)
+  );
+
+  const ontoTree = ({ x, y }) => {
+    const height = clamp(y, TREE.hang.highest, TREE.hang.lowest);
+    const reach = Math.min(boughHalfWidthAt(height) - TREE.hang.inset, 0.5 - TAP_TARGET / 2 - CLEARANCE);
+    return { x: clamp(x, 0.5 - reach, 0.5 + reach), y: height };
+  };
+
+  /* One round of spreading: each spot moves to the middle of the tree
+     points that are nearer to it than to any other spot. The tallies are
+     filled in place while the points are counted. */
+  const spreadOnce = (spots) => {
+    const tallies = spots.map(() => ({ x: 0, y: 0, count: 0 }));
+    treePoints.forEach((point) => {
+      const nearest = spots.reduce(
+        (best, spot, index) => {
+          const across = point.x - spot.x;
+          const down = (point.y - spot.y) * STAGE_ASPECT;
+          const distance = across * across + down * down;
+          return distance < best.distance ? { index, distance } : best;
+        },
+        { index: 0, distance: Infinity }
+      );
+      const tally = tallies[nearest.index];
+      tally.x += point.x;
+      tally.y += point.y;
+      tally.count += 1;
+    });
+    return spots.map((spot, index) =>
+      tallies[index].count === 0 ? spot : { x: tallies[index].x / tallies[index].count, y: tallies[index].y / tallies[index].count }
+    );
+  };
+
+  const spread = (spots, passes) => (passes === 0 ? spots : spread(spreadOnce(spots), passes - 1));
+
   const isClear = (spots) =>
     spots.every(
       (spot, index) =>
-        apart(spot, TREE.star) >= (TAP_TARGET + STAR_SIZE) / 2 &&
+        apart(spot, TREE.star) >= STAR_CLEARANCE &&
         spots.slice(index + 1).every((other) => apart(spot, other) >= TAP_TARGET)
     );
 
@@ -203,7 +264,7 @@
         Object.assign(spot, away);
         Object.assign(other, back);
       });
-      Object.assign(spot, ontoTree(pushedFrom(spot, TREE.star, (TAP_TARGET + STAR_SIZE) / 2 + CLEARANCE)));
+      Object.assign(spot, ontoTree(pushedFrom(spot, TREE.star, STAR_CLEARANCE + CLEARANCE)));
     });
     return eased;
   };
@@ -215,22 +276,44 @@
   const settled = (spots, passes) =>
     passes === 0 || isClear(published(spots)) ? spots : settled(easedApart(spots), passes - 1);
 
+  const mostAtOneLevel = (spots) =>
+    Math.max(...spots.map((spot) => spots.filter((other) => Math.abs(other.y - spot.y) <= ARRANGED.level).length));
+
+  const typicalMirrorMiss = (spots) =>
+    spots
+      .map((spot) => Math.min(...spots.map((other) => apart({ x: 1 - spot.x, y: spot.y }, other))))
+      .reduce((sum, miss) => sum + miss, 0) / spots.length;
+
+  const looksArranged = (spots) =>
+    mostAtOneLevel(spots) > ARRANGED.levelLimit || typicalMirrorMiss(spots) < ARRANGED.mirrorMiss;
+
+  /* The plain arrangement: level rows. It always keeps the tap targets
+     clear, so it stands in if a scatter ever fails to. */
+  const onRows = () =>
+    TREE.rows.flatMap((row, rowIndex) =>
+      Array.from({ length: row.count }, (_, column) => ({
+        x: 0.5 - row.halfWidth + (2 * row.halfWidth * column) / (row.count - 1),
+        y: TREE.firstRowY + rowIndex * TREE.rowGap
+      }))
+    );
+
   /* 1 at the lowest row, shrinking steadily to 1 - topShrink at the highest. */
   const ornamentScale = (y) =>
     1 - TREE.topShrink * clamp((lastRowY - y) / (lastRowY - TREE.firstRowY), 0, 1);
 
   const treeLayout = ({ seed }) => {
     const random = seededRandom(seed);
-    const nudge = (amount) => (random() * 2 - 1) * amount;
-    const onRows = TREE.rows.flatMap((row, rowIndex) =>
-      Array.from({ length: row.count }, (_, column) => ({
-        x: 0.5 - row.halfWidth + (2 * row.halfWidth * column) / (row.count - 1),
-        y: TREE.firstRowY + rowIndex * TREE.rowGap
-      }))
-    );
-    const nudged = onRows.map((spot) => ontoTree({ x: spot.x + nudge(TREE.stagger.x), y: spot.y + nudge(TREE.stagger.y) }));
-    const staggered = published(settled(nudged, SETTLE_PASSES));
-    const spots = isClear(staggered) ? staggered : published(onRows);
+    const evenScatter = () => {
+      const scattered = shuffled(treePoints, random).slice(0, TOTAL_DAYS - 1);
+      return published(settled(spread(scattered, SPREAD_PASSES).map(ontoTree), SETTLE_PASSES));
+    };
+    const naturalScatter = (tries) => {
+      const spots = evenScatter();
+      const good = isClear(spots) && !looksArranged(spots);
+      return good || tries <= 1 ? spots : naturalScatter(tries - 1);
+    };
+    const scatter = naturalScatter(ARRANGED.tries);
+    const spots = isClear(scatter) ? scatter : published(onRows());
     const days = shuffled(Array.from({ length: spots.length }, (_, index) => index + 1), random);
     const ornaments = spots.map((spot, index) => {
       const scale = round4(ornamentScale(spot.y));
